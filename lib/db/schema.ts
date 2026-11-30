@@ -2,32 +2,51 @@ import type { CalendarSettings } from "@/lib/types/platform";
 import type { WorkingHours } from "@/lib/types";
 import { sql } from "drizzle-orm";
 import {
-  boolean,
+  customType,
   integer,
-  jsonb,
-  pgEnum,
-  pgTable,
+  sqliteTable,
   text,
-  timestamp,
-  uuid,
   index,
   uniqueIndex,
-} from "drizzle-orm/pg-core";
+} from "drizzle-orm/sqlite-core";
 
-export const bookedByEnum = pgEnum("booked_by", ["scheduler", "guest"]);
+// The database is D1 (SQLite) on Gushwork Space. The tables, columns and indexes are the ones the
+// Postgres schema had, with SQLite types: ids are UUID text, JSON is text, booleans are 0/1.
 
-export const schedulers = pgTable("schedulers", {
-  id: uuid("id").primaryKey().defaultRandom(),
+/**
+ * A moment in time, stored as UTC ISO 8601 text ("2026-11-30T10:00:00.000Z"). SQLite compares text
+ * character by character, so every stored value and every compared value must use this one format
+ * for time order to hold: values are normalised on the way in, and the SQL default writes the same
+ * format.
+ */
+const isoTimestamp = customType<{ data: string; driverData: string }>({
+  dataType() {
+    return "text";
+  },
+  toDriver(value) {
+    return new Date(value).toISOString();
+  },
+});
+
+const timestamp = (name: string) => isoTimestamp(name);
+const nowIso = sql`(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))`;
+const uuid = (name: string) => text(name);
+const newId = () => crypto.randomUUID();
+const boolean = (name: string) => integer(name, { mode: "boolean" });
+const jsonb = (name: string) => text(name, { mode: "json" });
+
+export const bookedByValues = ["scheduler", "guest"] as const;
+
+export const schedulers = sqliteTable("schedulers", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   email: text("email").notNull().unique(),
   name: text("name").notNull(),
   googleSub: text("google_sub").notNull().unique(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
-    .notNull()
-    .defaultNow(),
+  createdAt: timestamp("created_at").notNull().default(nowIso),
 });
 
-export const calendars = pgTable("calendars", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const calendars = sqliteTable("calendars", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   schedulerId: uuid("scheduler_id")
     .notNull()
     .references(() => schedulers.id, { onDelete: "cascade" }),
@@ -42,22 +61,20 @@ export const calendars = pgTable("calendars", {
     .$type<WorkingHours>(),
   timezone: text("timezone").notNull().default("UTC"),
   durations: jsonb("durations").notNull().$type<number[]>(),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
-    .notNull()
-    .defaultNow(),
+  createdAt: timestamp("created_at").notNull().default(nowIso),
 });
 
-export const calendarSettings = pgTable("calendar_settings", {
+export const calendarSettings = sqliteTable("calendar_settings", {
   calendarId: uuid("calendar_id")
     .primaryKey()
     .references(() => calendars.id, { onDelete: "cascade" }),
   settings: jsonb("settings").notNull().$type<CalendarSettings>(),
 });
 
-export const calendarMembers = pgTable(
+export const calendarMembers = sqliteTable(
   "calendar_members",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: uuid("id").primaryKey().$defaultFn(newId),
     calendarId: uuid("calendar_id")
       .notNull()
       .references(() => calendars.id, { onDelete: "cascade" }),
@@ -73,10 +90,10 @@ export const calendarMembers = pgTable(
   (table) => [index("calendar_members_calendar_id_idx").on(table.calendarId)],
 );
 
-export const teams = pgTable(
+export const teams = sqliteTable(
   "teams",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: uuid("id").primaryKey().$defaultFn(newId),
     calendarId: uuid("calendar_id")
       .notNull()
       .references(() => calendars.id, { onDelete: "cascade" }),
@@ -90,7 +107,7 @@ export const teams = pgTable(
   ],
 );
 
-export const teamMembers = pgTable(
+export const teamMembers = sqliteTable(
   "team_members",
   {
     teamId: uuid("team_id")
@@ -105,10 +122,10 @@ export const teamMembers = pgTable(
   ],
 );
 
-export const bookingLinks = pgTable(
+export const bookingLinks = sqliteTable(
   "booking_links",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: uuid("id").primaryKey().$defaultFn(newId),
     calendarId: uuid("calendar_id")
       .notNull()
       .references(() => calendars.id, { onDelete: "cascade" }),
@@ -129,10 +146,10 @@ export const bookingLinks = pgTable(
   ],
 );
 
-export const meetings = pgTable(
+export const meetings = sqliteTable(
   "meetings",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
+    id: uuid("id").primaryKey().$defaultFn(newId),
     calendarId: uuid("calendar_id")
       .notNull()
       .references(() => calendars.id, { onDelete: "cascade" }),
@@ -143,22 +160,19 @@ export const meetings = pgTable(
     bookingLinkId: uuid("booking_link_id").references(() => bookingLinks.id, {
       onDelete: "set null",
     }),
-    startsAt: timestamp("starts_at", { withTimezone: true, mode: "string" })
-      .notNull(),
+    startsAt: timestamp("starts_at").notNull(),
     durationMinutes: integer("duration_minutes").notNull(),
     subject: text("subject").notNull(),
     body: text("body").notNull(),
     invitees: jsonb("invitees").notNull().$type<string[]>(),
     googleEventId: text("google_event_id").notNull(),
     meetLink: text("meet_link"),
-    bookedBy: bookedByEnum("booked_by").notNull(),
+    bookedBy: text("booked_by", { enum: bookedByValues }).notNull(),
     guestEmail: text("guest_email"),
-    cancelledAt: timestamp("cancelled_at", { withTimezone: true, mode: "string" }),
+    cancelledAt: timestamp("cancelled_at"),
     /** Optional note the guest left when cancelling via their manage link. */
     cancellationReason: text("cancellation_reason"),
-    createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
-      .notNull()
-      .defaultNow(),
+    createdAt: timestamp("created_at").notNull().default(nowIso),
   },
   (table) => [
     index("meetings_calendar_starts_at_idx").on(table.calendarId, table.startsAt),
@@ -176,20 +190,18 @@ export const meetings = pgTable(
   ],
 );
 
-export const salesforceConnections = pgTable("salesforce_connections", {
+export const salesforceConnections = sqliteTable("salesforce_connections", {
   calendarId: uuid("calendar_id")
     .primaryKey()
     .references(() => calendars.id, { onDelete: "cascade" }),
   accessToken: text("access_token").notNull(),
   refreshToken: text("refresh_token").notNull(),
   instanceUrl: text("instance_url").notNull(),
-  connectedAt: timestamp("connected_at", { withTimezone: true, mode: "string" })
-    .notNull()
-    .defaultNow(),
+  connectedAt: timestamp("connected_at").notNull().default(nowIso),
 });
 
-export const salesforceFieldMaps = pgTable("salesforce_field_maps", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const salesforceFieldMaps = sqliteTable("salesforce_field_maps", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -208,18 +220,18 @@ export const salesforceFieldMaps = pgTable("salesforce_field_maps", {
   >(),
 });
 
-export const meetingManageTokens = pgTable("meeting_manage_tokens", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const meetingManageTokens = sqliteTable("meeting_manage_tokens", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   meetingId: uuid("meeting_id")
     .notNull()
     .references(() => meetings.id, { onDelete: "cascade" }),
   tokenHash: text("token_hash").notNull().unique(),
-  expiresAt: timestamp("expires_at", { withTimezone: true, mode: "string" }).notNull(),
-  revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "string" }),
+  expiresAt: timestamp("expires_at").notNull(),
+  revokedAt: timestamp("revoked_at"),
 });
 
-export const webhookEndpoints = pgTable("webhook_endpoints", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const webhookEndpoints = sqliteTable("webhook_endpoints", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -229,8 +241,8 @@ export const webhookEndpoints = pgTable("webhook_endpoints", {
   enabled: boolean("enabled").notNull().default(true),
 });
 
-export const apiKeys = pgTable("api_keys", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const apiKeys = sqliteTable("api_keys", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -239,15 +251,13 @@ export const apiKeys = pgTable("api_keys", {
   createdBy: uuid("created_by").references(() => schedulers.id, {
     onDelete: "set null",
   }),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
-    .notNull()
-    .defaultNow(),
-  lastUsedAt: timestamp("last_used_at", { withTimezone: true, mode: "string" }),
-  revokedAt: timestamp("revoked_at", { withTimezone: true, mode: "string" }),
+  createdAt: timestamp("created_at").notNull().default(nowIso),
+  lastUsedAt: timestamp("last_used_at"),
+  revokedAt: timestamp("revoked_at"),
 });
 
-export const eventOutbox = pgTable("event_outbox", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const eventOutbox = sqliteTable("event_outbox", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -255,17 +265,12 @@ export const eventOutbox = pgTable("event_outbox", {
   payload: jsonb("payload").notNull().$type<Record<string, unknown>>(),
   status: text("status").notNull().default("pending"),
   attempts: integer("attempts").notNull().default(0),
-  nextAttemptAt: timestamp("next_attempt_at", {
-    withTimezone: true,
-    mode: "string",
-  }),
-  createdAt: timestamp("created_at", { withTimezone: true, mode: "string" })
-    .notNull()
-    .defaultNow(),
+  nextAttemptAt: timestamp("next_attempt_at"),
+  createdAt: timestamp("created_at").notNull().default(nowIso),
 });
 
-export const scheduledTriggers = pgTable("scheduled_triggers", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const scheduledTriggers = sqliteTable("scheduled_triggers", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -273,13 +278,13 @@ export const scheduledTriggers = pgTable("scheduled_triggers", {
     .notNull()
     .references(() => meetings.id, { onDelete: "cascade" }),
   triggerType: text("trigger_type").notNull(),
-  fireAt: timestamp("fire_at", { withTimezone: true, mode: "string" }).notNull(),
+  fireAt: timestamp("fire_at").notNull(),
   status: text("status").notNull().default("pending"),
   payload: jsonb("payload").$type<Record<string, unknown>>(),
 });
 
-export const emailSequences = pgTable("email_sequences", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const emailSequences = sqliteTable("email_sequences", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   calendarId: uuid("calendar_id")
     .notNull()
     .references(() => calendars.id, { onDelete: "cascade" }),
@@ -288,8 +293,8 @@ export const emailSequences = pgTable("email_sequences", {
   triggerEvent: text("trigger_event").notNull(),
 });
 
-export const emailSequenceSteps = pgTable("email_sequence_steps", {
-  id: uuid("id").primaryKey().defaultRandom(),
+export const emailSequenceSteps = sqliteTable("email_sequence_steps", {
+  id: uuid("id").primaryKey().$defaultFn(newId),
   sequenceId: uuid("sequence_id")
     .notNull()
     .references(() => emailSequences.id, { onDelete: "cascade" }),

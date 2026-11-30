@@ -284,15 +284,22 @@ describe("sequence CRUD", () => {
       ...base,
       insert: () => ({
         values: () => ({
-          returning: async () => {
-            throw new Error("insert boom");
-          },
+          // Fails when the batch runs it, after the delete.
+          returning: () => ({
+            then: (_resolve: unknown, reject: (reason: unknown) => void) =>
+              reject(new Error("insert boom")),
+          }),
         }),
       }),
-      transaction: async (fn: (tx: unknown) => Promise<unknown>) => {
+      // D1's batch is all or nothing: a failing statement undoes the ones before it.
+      batch: async (statements: readonly PromiseLike<unknown>[]) => {
         const snapshot = testDb.store.steps.map((s) => ({ ...s }));
         try {
-          return await fn(txDb);
+          const results: unknown[] = [];
+          for (const statement of statements) {
+            results.push(await statement);
+          }
+          return results;
         } catch (error) {
           testDb.store.steps = snapshot;
           throw error;

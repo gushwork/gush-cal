@@ -9,8 +9,6 @@
     "lint": "eslint",
     "test": "USE_STUBS=1 vitest run",
     "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "db:push": "drizzle-kit push",
     "deploy": "bash scripts/deploy.sh",
     "deploy:migrate": "bash scripts/deploy.sh --migrate-only",
     "deploy:fly": "bash scripts/deploy.sh --deploy-only",
@@ -29,7 +27,6 @@
     "lucide-react": "^1.17.0",
     "next": "16.4.5",
     "next-auth": "^5.0.0-beta.32",
-    "postgres": "^3.4.7",
     "react": "19.2.4",
     "react-day-picker": "^10.0.1",
     "react-dom": "19.2.4",
@@ -37,6 +34,7 @@
     "tailwind-merge": "^3.6.0"
   },
   "devDependencies": {
+    "@cloudflare/workers-types": "^5.20261129.1",
     "@playwright/test": "^1.52.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^20",

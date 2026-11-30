@@ -1,6 +1,7 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
 import type { AppDatabase } from "@/lib/db/client";
+import { runBatch } from "@/lib/db/batch";
 import {
   bookingLinks,
   calendarMembers,
@@ -21,21 +22,6 @@ export function setTeamsDbForTest(db: AppDatabase | null) {
 
 function db() {
   return dbOverride ?? getDb();
-}
-
-type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
-
-/**
- * Run `fn` inside a DB transaction. Falls back to the plain connection when the
- * driver has no `transaction` (the lightweight test seam) so units stay simple.
- */
-async function withTransaction<T>(
-  fn: (tx: AppTransaction) => Promise<T>,
-): Promise<T> {
-  const conn = db();
-  return typeof conn.transaction === "function"
-    ? conn.transaction(fn)
-    : fn(conn as unknown as AppTransaction);
 }
 
 export type CreateTeamInput = {
@@ -244,20 +230,24 @@ export async function updateTeam(
 
   const slugChanged = input.slug !== undefined && slug !== existing.slug;
 
-  // BUG-002: update team and mirror its booking link slug atomically.
-  const row = await withTransaction(async (tx) => {
-    const [updated] = await tx
-      .update(teams)
-      .set({
-        ...(input.name !== undefined ? { name: input.name.trim() } : {}),
-        ...(input.slug !== undefined ? { slug } : {}),
-        ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
-      })
-      .where(and(eq(teams.id, teamId), eq(teams.calendarId, calendarId)))
-      .returning();
+  // BUG-002: update team and mirror its booking link slug atomically, as one D1 batch.
+  const conn = db();
+  const updateTeam = conn
+    .update(teams)
+    .set({
+      ...(input.name !== undefined ? { name: input.name.trim() } : {}),
+      ...(input.slug !== undefined ? { slug } : {}),
+      ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
+    })
+    .where(and(eq(teams.id, teamId), eq(teams.calendarId, calendarId)))
+    .returning();
 
-    if (updated && slugChanged) {
-      await tx
+  let row: (typeof teams.$inferSelect) | null;
+  if (slugChanged) {
+    // The link update matches nothing when the team update does (both are scoped to this team).
+    const [teamRows] = await runBatch(conn, [
+      updateTeam,
+      conn
         .update(bookingLinks)
         .set({ slug })
         .where(
@@ -266,10 +256,13 @@ export async function updateTeam(
             eq(bookingLinks.teamId, teamId),
             eq(bookingLinks.kind, "team"),
           ),
-        );
-    }
-    return updated ?? null;
-  });
+        ),
+    ] as const);
+    row = teamRows[0] ?? null;
+  } else {
+    const [updated] = await updateTeam;
+    row = updated ?? null;
+  }
 
   if (!row) {
     return { ok: false, code: "NOT_FOUND" };
@@ -303,19 +296,20 @@ export async function deleteTeam(
 
   // BUG-012: delete the team's booking links first (FK is set-null, which would
   // otherwise leave an orphaned, still-listed /t/{slug} link), then the team.
-  await withTransaction(async (tx) => {
-    await tx
+  const conn = db();
+  await runBatch(conn, [
+    conn
       .delete(bookingLinks)
       .where(
         and(
           eq(bookingLinks.calendarId, calendarId),
           eq(bookingLinks.teamId, teamId),
         ),
-      );
-    await tx
+      ),
+    conn
       .delete(teams)
-      .where(and(eq(teams.id, teamId), eq(teams.calendarId, calendarId)));
-  });
+      .where(and(eq(teams.id, teamId), eq(teams.calendarId, calendarId))),
+  ] as const);
 
   return { ok: true };
 }

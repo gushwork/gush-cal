@@ -1,14 +1,10 @@
-import { config } from "dotenv";
 import { defineConfig } from "drizzle-kit";
 
-config({ path: ".env.local" });
-config({ path: ".env" });
-
+// The app's database is D1 (SQLite) on Gushwork Space. `npm run db:generate` writes a new SQL
+// migration to migrations/ after a schema change; every deploy applies the ones the database
+// hasn't had yet.
 export default defineConfig({
   schema: "./lib/db/schema.ts",
-  out: "./drizzle",
-  dialect: "postgresql",
-  dbCredentials: {
-    url: process.env.DATABASE_URL!,
-  },
+  out: "./migrations",
+  dialect: "sqlite",
 });

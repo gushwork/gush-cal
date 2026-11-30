@@ -1,6 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb } from "@/lib/db/client";
-import type { AppDatabase } from "@/lib/db/client";
+import { runBatch } from "@/lib/db/batch";
 import { bookingLinks, calendarMembers, calendars, teams } from "@/lib/db/schema";
 import type { BookingLinkRow } from "@/lib/db/schema";
 import { buildMemberPath, buildTeamPath } from "@/lib/routing/paths";
@@ -15,30 +15,8 @@ export class BookingLinkSlugTakenError extends Error {
   }
 }
 
-/** BUG-059: Postgres unique-violation (23505) — a real slug/race conflict. */
-export function isUniqueViolation(err: unknown): boolean {
-  return (
-    typeof err === "object" &&
-    err !== null &&
-    "code" in err &&
-    (err as { code?: unknown }).code === "23505"
-  );
-}
-
-type AppTransaction = Parameters<Parameters<AppDatabase["transaction"]>[0]>[0];
-
-/**
- * Run `fn` in a DB transaction. Falls back to the plain connection when the
- * driver has no `transaction` (the unit-test mock) so tests stay simple.
- */
-async function withTransaction<T>(
-  fn: (tx: AppTransaction) => Promise<T>,
-): Promise<T> {
-  const conn = getDb();
-  return typeof conn.transaction === "function"
-    ? conn.transaction(fn)
-    : fn(conn as unknown as AppTransaction);
-}
+/** BUG-059: a unique violation (D1's "UNIQUE constraint failed") — a real slug/race conflict. */
+export { isUniqueViolation } from "@/lib/db/errors";
 
 export type CreateBookingLinkInput = {
   kind: BookingLinkKind;
@@ -289,33 +267,40 @@ export async function updateBookingLink(
     }
   }
 
-  // BUG-002/016b: update link and mirror the team slug atomically.
-  const row = await withTransaction(async (tx) => {
-    const [updated] = await tx
-      .update(bookingLinks)
-      .set({
-        ...(input.slug != null ? { slug: input.slug } : {}),
-        ...(input.redirectOverride !== undefined
-          ? { redirectOverride: input.redirectOverride }
-          : {}),
-        ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
-      })
-      .where(
-        and(
-          eq(bookingLinks.id, linkId),
-          eq(bookingLinks.calendarId, calendarId),
-        ),
-      )
-      .returning();
+  // BUG-002/016b: update link and mirror the team slug atomically, as one D1 batch. The update
+  // changes neither the link's kind nor its team, so `current` says whether to mirror.
+  const conn = getDb();
+  const updateLink = conn
+    .update(bookingLinks)
+    .set({
+      ...(input.slug != null ? { slug: input.slug } : {}),
+      ...(input.redirectOverride !== undefined
+        ? { redirectOverride: input.redirectOverride }
+        : {}),
+      ...(input.enabled !== undefined ? { enabled: input.enabled } : {}),
+    })
+    .where(
+      and(
+        eq(bookingLinks.id, linkId),
+        eq(bookingLinks.calendarId, calendarId),
+      ),
+    )
+    .returning();
 
-    if (updated && slugChanged && updated.kind === "team" && updated.teamId) {
-      await tx
+  let row: BookingLinkRow | null;
+  if (slugChanged && current.kind === "team" && current.teamId) {
+    const [linkRows] = await runBatch(conn, [
+      updateLink,
+      conn
         .update(teams)
-        .set({ slug: updated.slug })
-        .where(and(eq(teams.id, updated.teamId), eq(teams.calendarId, calendarId)));
-    }
-    return updated ?? null;
-  });
+        .set({ slug: input.slug as string })
+        .where(and(eq(teams.id, current.teamId), eq(teams.calendarId, calendarId))),
+    ] as const);
+    row = linkRows[0] ?? null;
+  } else {
+    const [updated] = await updateLink;
+    row = updated ?? null;
+  }
 
   if (!row) {
     return null;

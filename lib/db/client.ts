@@ -1,27 +1,22 @@
-import { drizzle } from "drizzle-orm/postgres-js";
-import type { PostgresJsDatabase } from "drizzle-orm/postgres-js";
-import postgres from "postgres";
+import { drizzle } from "drizzle-orm/d1";
+import type { DrizzleD1Database } from "drizzle-orm/d1";
+import { getDatabase } from "./d1";
 import * as schema from "./schema";
 
-export type AppDatabase = PostgresJsDatabase<typeof schema>;
+export type AppDatabase = DrizzleD1Database<typeof schema>;
 
-let dbInstance: AppDatabase | null = null;
+// One Drizzle wrapper per D1 binding object. The binding is only reachable inside a request,
+// so the wrapper is made on first use there, never at import or build time.
+const wrappers = new WeakMap<object, AppDatabase>();
 
 export function getDb(): AppDatabase {
-  if (!dbInstance) {
-    const connectionString = process.env.DATABASE_URL;
-    if (!connectionString) {
-      throw new Error("DATABASE_URL is not set");
-    }
-    const client = postgres(connectionString, {
-      prepare: false,
-      // Close idle connections so a Machine resumed from suspend (fly.toml)
-      // opens fresh ones instead of reusing sockets the database dropped.
-      idle_timeout: 60,
-    });
-    dbInstance = drizzle(client, { schema });
+  const binding = getDatabase();
+  let db = wrappers.get(binding);
+  if (!db) {
+    db = drizzle(binding, { schema });
+    wrappers.set(binding, db);
   }
-  return dbInstance;
+  return db;
 }
 
 /** @deprecated Prefer getDb() — kept for incremental migration */

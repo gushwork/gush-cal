@@ -4,7 +4,7 @@ import { getDb } from "@/lib/db/client";
 
 export async function GET() {
   try {
-    await getDb().execute(sql`SELECT 1`);
+    await getDb().run(sql`SELECT 1`);
     return NextResponse.json({ ok: true });
   } catch {
     return NextResponse.json({ ok: false }, { status: 503 });

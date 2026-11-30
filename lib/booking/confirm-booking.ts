@@ -9,6 +9,7 @@ import { violatesMinNotice } from "@/lib/slots/validate-min-notice";
 import type { ManageLinks } from "@/lib/meeting-tokens/links";
 import { prepareInvite } from "./invite-links";
 import { clearSlotsCacheForCalendar } from "./slots-cache";
+import { isUniqueViolation } from "@/lib/db/errors";
 import type {
   BookedBy,
   BookingTarget,
@@ -273,11 +274,7 @@ export async function confirmBooking(
 
     // The partial unique index (member + startsAt where not cancelled) makes a
     // concurrent double-book surface as a unique violation → treat as taken.
-    const code =
-      error && typeof error === "object"
-        ? (error as { code?: string }).code
-        : undefined;
-    if (code === "23505") {
+    if (isUniqueViolation(error)) {
       return { ok: false, code: "SLOT_UNAVAILABLE" };
     }
 

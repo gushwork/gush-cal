@@ -1,5 +1,6 @@
 import { and, asc, eq } from "drizzle-orm";
 import { getDb, type AppDatabase } from "@/lib/db/client";
+import { runBatch } from "@/lib/db/batch";
 import {
   calendarSettings,
   emailSequenceSteps,
@@ -363,18 +364,21 @@ export async function replaceSequenceSteps(
     throw new SequenceValidationError("stepOrder values must be distinct");
   }
 
-  // BUG-028: delete + insert in one transaction so a failed insert rolls
-  // back the delete (existing steps survive instead of being wiped).
-  return db().transaction(async (tx) => {
-    await tx
-      .delete(emailSequenceSteps)
-      .where(eq(emailSequenceSteps.sequenceId, sequenceId));
+  // BUG-028: delete + insert in one D1 batch so a failed insert undoes the
+  // delete (existing steps survive instead of being wiped).
+  const conn = db();
+  const deleteSteps = conn
+    .delete(emailSequenceSteps)
+    .where(eq(emailSequenceSteps.sequenceId, sequenceId));
 
-    if (steps.length === 0) {
-      return [];
-    }
+  if (steps.length === 0) {
+    await deleteSteps;
+    return [];
+  }
 
-    const rows = await tx
+  const [, rows] = await runBatch(conn, [
+    deleteSteps,
+    conn
       .insert(emailSequenceSteps)
       .values(
         steps.map((step) => ({
@@ -387,10 +391,10 @@ export async function replaceSequenceSteps(
           bodyTemplate: step.bodyTemplate ?? null,
         })),
       )
-      .returning();
+      .returning(),
+  ] as const);
 
-    return rows.map(toStep);
-  });
+  return rows.map(toStep);
 }
 
 export async function renderManageUrl(meetingId: string): Promise<string> {
