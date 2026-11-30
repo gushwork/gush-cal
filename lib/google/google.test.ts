@@ -6,18 +6,16 @@ const freebusyQuery = vi.fn();
 const eventsInsert = vi.fn();
 const eventsDelete = vi.fn();
 
-vi.mock("googleapis", () => ({
-  google: {
-    auth: {
-      JWT: vi.fn(function () {
-        return {};
-      }),
-    },
-    calendar: vi.fn(() => ({
-      freebusy: { query: freebusyQuery },
-      events: { insert: eventsInsert, delete: eventsDelete },
-    })),
+vi.mock("@googleapis/calendar", () => ({
+  auth: {
+    JWT: vi.fn(function () {
+      return {};
+    }),
   },
+  calendar: vi.fn(() => ({
+    freebusy: { query: freebusyQuery },
+    events: { insert: eventsInsert, delete: eventsDelete },
+  })),
 }));
 
 function testServiceAccountJson(): string {

@@ -1,5 +1,7 @@
 import { createPrivateKey, type KeyObject } from "node:crypto";
-import { google } from "googleapis";
+// The Calendar-only client: the all-in-one `googleapis` package bundles every Google API, which
+// makes the server code too large for one Worker (Gushwork Space caps it at 16 MiB).
+import { auth as googleAuth, calendar } from "@googleapis/calendar";
 
 const CALENDAR_SCOPE = "https://www.googleapis.com/auth/calendar";
 
@@ -76,13 +78,13 @@ export function tryParseServiceAccountJson(): ServiceAccountCredentials | null {
 export function createImpersonatedClient(subjectEmail: string) {
   const credentials = parseServiceAccountJson();
   parsePrivateKeyObject(credentials.private_key);
-  const auth = new google.auth.JWT({
+  const auth = new googleAuth.JWT({
     email: credentials.client_email,
     key: credentials.private_key,
     scopes: [CALENDAR_SCOPE],
     subject: subjectEmail,
   });
-  return google.calendar({ version: "v3", auth });
+  return calendar({ version: "v3", auth });
 }
 
 export function freeBusySubjectEmail(memberEmails: string[]): string {

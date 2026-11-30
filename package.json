@@ -20,12 +20,12 @@
     "test:visual:update": "bash scripts/visual-audit.sh --update-snapshots"
   },
   "dependencies": {
+    "@googleapis/calendar": "^20.2.0",
     "@radix-ui/react-dialog": "^1.1.15",
     "@radix-ui/react-popover": "^1.1.16",
     "@radix-ui/react-slot": "^1.2.4",
     "clsx": "^2.1.1",
     "drizzle-orm": "^0.45.4",
-    "googleapis": "^173.0.0",
     "lucide-react": "^1.17.0",
     "next": "16.4.5",
     "next-auth": "^5.0.0-beta.32",
