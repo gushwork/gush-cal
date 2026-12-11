@@ -6,6 +6,7 @@ import {
   createImpersonatedClient,
   freeBusySubjectEmail,
 } from "./calendar-client";
+import { getGoogleErrorStatus } from "./google-errors";
 
 type CalendarFreeBusyEntry = {
   busy?: Array<{ start?: string | null; end?: string | null }> | null;
@@ -102,6 +103,12 @@ export async function queryFreeBusy(
     }
   } catch (error) {
     const code = mapGoogleApiError(error);
+    // Code and status only: the gaxios error carries request headers (bearer token).
+    console.error("[google] FreeBusy query failed", {
+      code,
+      status: getGoogleErrorStatus(error),
+      members: req.memberEmails.length,
+    });
     for (const email of req.memberEmails) {
       byEmail[email] = { status: "error", code };
     }

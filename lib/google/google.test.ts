@@ -252,3 +252,41 @@ describe("parseServiceAccountJson", () => {
     expect(tryParseServiceAccountJson()).not.toBeNull();
   });
 });
+
+describe("createImpersonatedClient", () => {
+  beforeEach(() => {
+    vi.resetModules();
+    process.env.GOOGLE_SERVICE_ACCOUNT_JSON = testServiceAccountJson();
+  });
+
+  // gaxios falls back to node-fetch when `window` is undefined; on Cloudflare
+  // Workers that path returns gzip bodies undecoded (token and FreeBusy alike).
+  it("sends Google requests through the runtime's native fetch", async () => {
+    const { auth } = await import("@googleapis/calendar");
+    const jwt = vi.mocked(auth.JWT);
+    jwt.mockClear();
+    const fetchSpy = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValue(new Response("{}"));
+
+    const { createImpersonatedClient } = await import(
+      "@/lib/google/calendar-client"
+    );
+    createImpersonatedClient("owner@acme.com");
+
+    const options = jwt.mock.calls[0]?.[0] as {
+      subject?: string;
+      transporterOptions?: { fetchImplementation?: typeof fetch };
+    };
+    expect(options.subject).toBe("owner@acme.com");
+    const fetchImpl = options.transporterOptions?.fetchImplementation;
+    expect(fetchImpl).toBeTypeOf("function");
+
+    await fetchImpl?.("https://oauth2.googleapis.com/token");
+    expect(fetchSpy).toHaveBeenCalledWith(
+      "https://oauth2.googleapis.com/token",
+      undefined,
+    );
+    fetchSpy.mockRestore();
+  });
+});

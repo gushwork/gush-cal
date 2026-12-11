@@ -74,6 +74,15 @@ export function tryParseServiceAccountJson(): ServiceAccountCredentials | null {
   }
 }
 
+/**
+ * The runtime's own fetch. Without it gaxios falls back to node-fetch whenever
+ * `window` is undefined; on Cloudflare Workers node-fetch runs on the
+ * node:https shim, which hands back gzip bodies undecoded, so the OAuth token
+ * and every Calendar response arrive as compressed bytes. Native fetch
+ * decompresses on read in Workers and in Node alike.
+ */
+const nativeFetch: typeof fetch = (input, init) => fetch(input, init);
+
 /** JWT client impersonating a Workspace user via domain-wide delegation. */
 export function createImpersonatedClient(subjectEmail: string) {
   const credentials = parseServiceAccountJson();
@@ -83,6 +92,8 @@ export function createImpersonatedClient(subjectEmail: string) {
     key: credentials.private_key,
     scopes: [CALENDAR_SCOPE],
     subject: subjectEmail,
+    // One transporter serves both the token exchange and the Calendar calls.
+    transporterOptions: { fetchImplementation: nativeFetch },
   });
   return calendar({ version: "v3", auth });
 }
