@@ -14,15 +14,28 @@ export type MeetingLengthProps = {
   onChange: (minutes: number) => void;
   /** Show the length as text (after booking, or with one duration). */
   readOnly?: boolean;
+  /** Stretch the switch across the row (sidebar). */
+  fill?: boolean;
 };
 
 /** Clock icon + length switch (several durations) or "30 minutes". */
-export function MeetingLength({ durations, value, onChange, readOnly }: MeetingLengthProps) {
+export function MeetingLength({
+  durations,
+  value,
+  onChange,
+  readOnly,
+  fill,
+}: MeetingLengthProps) {
   return (
-    <div className="flex items-start gap-3">
-      <Clock aria-hidden className="mt-1 size-5 shrink-0 text-neutral-500" />
+    <div className="flex items-center gap-3">
+      <Clock aria-hidden className="size-5 shrink-0 text-neutral-500" />
       {durations.length > 1 && !readOnly ? (
-        <DurationSwitcher durations={durations} value={value} onChange={onChange} />
+        <DurationSwitcher
+          durations={durations}
+          value={value}
+          onChange={onChange}
+          className={fill ? "min-w-0 flex-1" : undefined}
+        />
       ) : (
         <span className="py-0.5">{formatDurationLong(value)}</span>
       )}
@@ -96,7 +109,7 @@ export function BookingSidebar({
               </span>
             </div>
           ) : null}
-          <MeetingLength {...meetingLength} />
+          <MeetingLength {...meetingLength} fill />
           <ViewerTimezone {...timezone} />
         </div>
 
