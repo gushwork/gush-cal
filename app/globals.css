@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-/* Plan docs and agent skills use shorthand Tailwind examples — exclude from class detection */
+/* Plan docs and agent skills/rules use shorthand Tailwind examples — exclude from class detection */
 @source not "../docs/**";
 @source not "../.agents/**";
+@source not "../.claude/**";
+@source not "../.cursor/**";
+@source not "../graphify-out/**";
 
 @custom-variant dark (&:is(.dark *));
 
@@ -77,9 +80,15 @@
   --page-py: 2rem;
   --page-px: 1.25rem;
   --section-gap: 1.5rem;
+  /* Shell header height; sticky rails and full-height panes sit under it. */
+  --header-h: 3.5rem;
+  /* Width of the Calendar navigation rail on large screens. */
+  --rail-w: 16rem;
 
-  --content-admin: 64rem;
-  --content-booking: 72rem;
+  /* Pages run wide: content fills the viewport up to a generous cap, so large
+     screens don't show empty side gutters. Grids add columns as space grows. */
+  --content-admin: 120rem;
+  --content-booking: 120rem;
   --content-form: 28rem;
   --content-form-wide: 42rem;
 
@@ -89,6 +98,19 @@
   --text-body-size: 0.875rem;
 
   --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* Gutters grow with the viewport instead of the content shrinking into the middle. */
+@media (min-width: 64rem) {
+  :root {
+    --page-px: 2rem;
+  }
+}
+
+@media (min-width: 96rem) {
+  :root {
+    --page-px: 2.5rem;
+  }
 }
 
 @theme inline {
@@ -422,6 +444,28 @@
   box-shadow:
     0 1px 0 rgb(38 42 46 / 0.06),
     0 4px 16px rgb(38 42 46 / 0.04);
+}
+
+/* Settings panels: on wide screens a section's heading sits in a left column
+   beside its fields, which stop at a readable width instead of stretching
+   across the page. Below 80rem sections stack as before. */
+@media (min-width: 80rem) {
+  .settings-row {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    column-gap: 2.5rem;
+    align-items: start;
+  }
+
+  .settings-row > :first-child {
+    grid-column: 1;
+    grid-row: 1 / span 20;
+  }
+
+  .settings-row > :not(:first-child) {
+    grid-column: 2;
+    max-width: 56rem;
+  }
 }
 
 .page-bg {

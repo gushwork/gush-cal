@@ -51,13 +51,13 @@ When changing schema:
 
 Admin pages live under `app/(admin)/`:
 
-- `app/(admin)/calendars/page.tsx`: Calendar list.
-- `app/(admin)/calendars/new/page.tsx`: create Calendar.
-- `app/(admin)/calendars/[id]/layout.tsx`: Shared calendar shell (header, sidebar, breadcrumbs).
-- `app/(admin)/calendars/[id]/page.tsx`: Calendar overview stats (links to Analytics).
+- `app/(admin)/calendars/page.tsx`: Calendar list (summary strip + responsive card grid with a "New Calendar" tile).
+- `app/(admin)/calendars/new/page.tsx`: create Calendar (form beside a "What happens next" column on wide screens).
+- `app/(admin)/calendars/[id]/layout.tsx`: Calendar workspace: `CalendarSidebar` as a rail pinned to the left edge (a scrolling strip below `lg`) and a content pane with breadcrumbs, `PageHeader` (Open page / Copy link) and the section.
+- `app/(admin)/calendars/[id]/page.tsx`: Calendar overview: stat strip (links to Analytics) plus `CalendarOverviewPanels` (next Meetings, quick actions) from the Meetings the page already loads.
 - `app/(admin)/calendars/[id]/analytics/page.tsx`: Calendar owner analytics (`?range=7|30|90`).
-- `app/(admin)/calendars/[id]/members/page.tsx`: Member list.
-- `app/(admin)/calendars/[id]/settings/page.tsx`: Public link slug and calendar settings.
+- `app/(admin)/calendars/[id]/members/page.tsx`: Member table (timezone, hours, caps vs Calendar defaults).
+- `app/(admin)/calendars/[id]/settings/page.tsx`: Calendar settings form with the public link slug pinned beside it on wide screens.
 - `app/(admin)/calendars/[id]/teams/page.tsx`: Teams configuration.
 - `app/(admin)/calendars/[id]/links/page.tsx`: Booking links.
 - `app/(admin)/calendars/[id]/policies/page.tsx`: Routing and policy settings.
@@ -112,7 +112,7 @@ API routes:
 
 ### Calendar Admin
 
-- Forms/components: `components/calendar-admin/` (including `calendar-sidebar.tsx`, `slug-editor.tsx`, `admin-panel-skeleton.tsx`, `teams/`, `links/`, `policies/`, `integrations/`, `sequences/`).
+- Forms/components: `components/calendar-admin/` (including `calendar-sidebar.tsx`, `calendar-overview-panels.tsx`, `member-list.tsx`, `slug-editor.tsx`, `admin-panel-skeleton.tsx`, `teams/`, `links/`, `policies/`, `integrations/`, `sequences/`).
 - Validation: `components/calendar-admin/validation.ts`, `lib/working-hours/validate.ts`, `lib/calendar/validate-min-notice-hours.ts`.
 - Loading a Calendar bundle: `components/calendar-admin/load-calendar-bundle.ts` -> `lib/db/assemble-calendar-bundle.ts`.
 - Slugs: `lib/db/slug.ts`, `components/calendar-admin/slug-editor.tsx`, `components/calendar-admin/public-link-editor.tsx`. Team slug updates sync to `booking_links` in `lib/teams/teams.ts`; team link slug updates sync to `teams` in `lib/booking-links/links.ts`.
@@ -205,7 +205,8 @@ Important invariant: Scheduler OAuth is identity only. Calendar API reads/writes
 - Page/layout helpers: `components/layout/`.
 - Admin/public shell and brand: `components/brand/`, `lib/brand/`, `app/layout.tsx`, `app/(admin)/layout.tsx`, `app/book/layout.tsx`.
 - Brand defaults: `lib/brand/default-preset.ts` (runtime default via `getBrandConfig()`); optional `lib/brand/gushwork-preset.ts` for Gushwork white-label values.
-- Global tokens/styles: `app/globals.css`.
+- Global tokens/styles: `app/globals.css`. Layout tokens: `--header-h` (shell header), `--rail-w` (Calendar rail), `--content-admin` / `--content-booking` (120rem caps, so pages fill large screens), `--page-px` (grows at 64rem and 96rem). `.settings-row` puts a settings section's heading beside its fields from 80rem (Scheduling, Policies panels). Tailwind skips `docs/`, `.agents/`, `.claude/`, `.cursor/` and `graphify-out/` when scanning for classes.
+- Design language: `.agents/skills/gushwork-ui-design/` (tokens, component recipes); `frontend-design` for composition.
 - Toasts: `components/ui/toast.ts`, `components/ui/toaster.tsx`.
 
 ### Loading and data

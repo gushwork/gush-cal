@@ -129,7 +129,7 @@ export function AppShell({
           Skip to main content
         </a>
         <header className="z-20 border-b border-neutral-100 bg-white">
-          <div className="mx-auto flex max-w-[var(--content-booking)] items-center justify-between px-[var(--page-px)] py-3">
+          <div className="mx-auto flex h-[var(--header-h)] max-w-[var(--content-booking)] items-center justify-between gap-4 px-[var(--page-px)]">
             <BrandLogo
               href={publicLogoHref}
               linkable={publicLogoHref != null}
@@ -162,8 +162,9 @@ export function AppShell({
         Skip to main content
       </a>
       <AdminShellHeader>
-        <div className="mx-auto flex max-w-[var(--content-admin)] items-center justify-between px-[var(--page-px)] py-3">
-          <nav className="flex items-center gap-6 text-sm">
+        {/* Full-bleed: the logo lines up with the Calendar rail on the left edge. */}
+        <div className="flex h-[var(--header-h)] items-center justify-between gap-4 px-[var(--page-px)]">
+          <nav className="flex min-w-0 items-center gap-6 text-sm">
             <BrandLogo />
             <CalendarsNavLink />
             {isAdmin && <AdminNavLink />}

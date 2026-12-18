@@ -1,3 +1,7 @@
+import {
+  CalendarOverviewPanels,
+  OVERVIEW_UPCOMING_LIMIT,
+} from "@/components/calendar-admin/calendar-overview-panels";
 import { CalendarStats } from "@/components/calendar-admin/calendar-stats";
 import { loadCalendarBundle } from "@/components/calendar-admin/load-calendar-bundle";
 import { getSchedulerId } from "@/lib/auth";
@@ -56,21 +60,28 @@ export default async function CalendarOverviewPage({
   }
 
   const now = Date.now();
-  const upcomingMeetingCount =
-    allMeetings?.filter(
-      (m) => m.cancelledAt === null && new Date(m.startsAt).getTime() >= now,
-    ).length ?? 0;
+  const upcomingMeetings = (allMeetings ?? [])
+    .filter((m) => m.cancelledAt === null && new Date(m.startsAt).getTime() >= now)
+    .sort((a, b) => a.startsAt.localeCompare(b.startsAt));
+  const upcomingMeetingCount = upcomingMeetings.length;
   const thirtyDaysAgo = now - 30 * 86_400_000;
   const bookedLast30Days =
     allMeetings?.filter((m) => new Date(m.createdAt).getTime() >= thirtyDaysAgo)
       .length ?? 0;
 
   return (
-    <CalendarStats
-      calendarId={id}
-      memberCount={bundle.members.length}
-      upcomingMeetingCount={upcomingMeetingCount}
-      bookedLast30Days={bookedLast30Days}
-    />
+    <div className="space-y-[var(--section-gap)]">
+      <CalendarStats
+        calendarId={id}
+        memberCount={bundle.members.length}
+        upcomingMeetingCount={upcomingMeetingCount}
+        bookedLast30Days={bookedLast30Days}
+      />
+      <CalendarOverviewPanels
+        calendarId={id}
+        upcoming={upcomingMeetings.slice(0, OVERVIEW_UPCOMING_LIMIT)}
+        members={bundle.members}
+      />
+    </div>
   );
 }

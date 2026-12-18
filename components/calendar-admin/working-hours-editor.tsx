@@ -209,8 +209,10 @@ function DayRow({
   const menuOpen = copyMenuDay === day;
 
   return (
-    <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-start">
-      <div className="flex w-full items-center gap-3 sm:w-28 sm:shrink-0">
+    // Phones: day and its actions share the first row, time blocks go below.
+    // From sm up: day | blocks | actions on one row.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-x-3 gap-y-2 px-3 py-3 sm:grid-cols-[7rem_minmax(0,1fr)_auto] sm:px-4">
+      <div className="col-start-1 row-start-1 flex min-h-8 items-center gap-3">
         <label className="inline-flex items-center gap-2 text-sm font-medium text-ink">
           <Checkbox
             checked={row.enabled}
@@ -221,18 +223,21 @@ function DayRow({
         </label>
       </div>
 
-      <div className="min-w-0 flex-1 space-y-2">
+      <div className="col-span-2 row-start-2 min-w-0 space-y-2 sm:col-span-1 sm:col-start-2 sm:row-start-1">
         {!row.enabled ? (
-          <p className="text-sm text-ink-muted">Unavailable</p>
+          <p className="text-sm leading-8 text-ink-muted">Unavailable</p>
         ) : (
           row.blocks.map((block, index) => (
-            <div key={`${day}-${index}`} className="flex flex-wrap items-center gap-2">
+            <div
+              key={`${day}-${index}`}
+              className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center gap-1.5 sm:flex sm:flex-wrap sm:gap-2"
+            >
               <input
                 type="time"
                 value={minutesToInputValue(block.start)}
                 disabled={disabled}
                 onChange={(e) => onTimeChange(index, "start", e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                className="w-full min-w-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-auto"
               />
               <span className="text-sm text-ink-muted">to</span>
               <input
@@ -240,7 +245,7 @@ function DayRow({
                 value={minutesToInputValue(block.end)}
                 disabled={disabled}
                 onChange={(e) => onTimeChange(index, "end", e.target.value)}
-                className="rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+                className="w-full min-w-0 rounded-lg border border-border bg-surface px-2 py-1.5 text-sm text-ink focus:border-primary focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 max-sm:[&::-webkit-calendar-picker-indicator]:hidden sm:w-auto"
               />
               <span className="sr-only">
                 {minutesToLocaleTime(block.start)} to{" "}
@@ -252,6 +257,7 @@ function DayRow({
                 size="sm"
                 disabled={disabled}
                 aria-label={`Remove block ${index + 1} on ${getDayLabel(day)}`}
+                className="px-2.5"
                 onClick={() => onRemoveBlock(index)}
               >
                 ×
@@ -261,7 +267,7 @@ function DayRow({
         )}
       </div>
 
-      <div className="relative flex shrink-0 items-start gap-2">
+      <div className="relative col-start-2 row-start-1 flex shrink-0 items-start gap-1 sm:col-start-3">
         <Button
           type="button"
           variant="ghost"

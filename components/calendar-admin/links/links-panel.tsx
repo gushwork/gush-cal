@@ -259,12 +259,12 @@ export function LinksPanel({
       ) : (
         <div className="overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3">
           <div className="overflow-x-auto">
-          <table className="w-full min-w-[40rem] text-left text-sm">
+          <table className="w-full text-left text-sm md:min-w-[40rem]">
             <thead className="border-y border-neutral-100 bg-neutral-25 text-xs font-semibold uppercase tracking-wide text-neutral-600">
               <tr>
-                <th className="px-4 py-3">Kind</th>
+                <th className="hidden px-4 py-3 sm:table-cell">Kind</th>
                 <th className="px-4 py-3">Slug</th>
-                <th className="px-4 py-3">Status</th>
+                <th className="hidden px-4 py-3 sm:table-cell">Status</th>
                 <th className="px-4 py-3 text-right">Actions</th>
               </tr>
             </thead>
@@ -274,7 +274,7 @@ export function LinksPanel({
                   key={link.id}
                   className="border-b border-neutral-100 transition-colors last:border-0 hover:bg-neutral-25"
                 >
-                  <td className="px-4 py-3 capitalize text-neutral-900">
+                  <td className="hidden px-4 py-3 capitalize text-neutral-900 sm:table-cell">
                     {link.kind}
                   </td>
                   <td className="px-4 py-3">
@@ -283,12 +283,16 @@ export function LinksPanel({
                       compact
                       onSave={(nextSlug) => saveLinkSlug(link.id, nextSlug)}
                     />
+                    {/* Phones: kind and status fold under the slug. */}
+                    <p className="mt-1 text-xs text-neutral-500 capitalize sm:hidden">
+                      {link.kind} · {link.enabled ? "Enabled" : "Disabled"}
+                    </p>
                   </td>
-                  <td className="px-4 py-3">
+                  <td className="hidden px-4 py-3 sm:table-cell">
                     <span
                       className={
                         link.enabled
-                          ? "inline-flex rounded-full bg-gw-green-100 px-2.5 py-0.5 text-xs font-medium text-gw-green-700"
+                          ? "inline-flex rounded-full bg-status-success-100 px-2.5 py-0.5 text-xs font-medium text-status-success-700"
                           : "inline-flex rounded-full bg-neutral-100 px-2.5 py-0.5 text-xs font-medium text-neutral-600"
                       }
                     >
@@ -296,7 +300,7 @@ export function LinksPanel({
                     </span>
                   </td>
                   <td className="px-4 py-3">
-                    <div className="flex justify-end gap-2">
+                    <div className="flex flex-wrap justify-end gap-2">
                       {link.publicUrl ? (
                         <CopyLinkButton
                           url={

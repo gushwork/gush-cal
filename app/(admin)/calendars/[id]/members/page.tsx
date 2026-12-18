@@ -65,7 +65,15 @@ export default async function CalendarMembersPage({ params }: PageProps) {
         />
       ) : (
         <Card padding="sm" className="overflow-hidden p-0">
-          <MemberList calendarId={id} members={bundle.members} />
+          <MemberList
+            calendarId={id}
+            members={bundle.members}
+            defaults={{
+              maxPerDay: bundle.defaultMaxPerDay,
+              maxPerWeek: bundle.defaultMaxPerWeek,
+              timezone: bundle.timezone,
+            }}
+          />
         </Card>
       )}
     </section>

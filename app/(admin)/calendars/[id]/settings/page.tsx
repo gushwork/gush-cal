@@ -40,11 +40,16 @@ export default async function CalendarSettingsPage({ params }: PageProps) {
   }
 
   return (
-    <div className="space-y-8">
-      <section>
+    // Wide screens: the long settings form on the left, the public link pinned
+    // beside it. Narrow screens stack them, link first.
+    <div className="grid grid-cols-1 items-start gap-8 xl:grid-cols-[minmax(0,1fr)_24rem]">
+      <section className="min-w-0 xl:sticky xl:top-[calc(var(--header-h)+var(--section-gap))] xl:col-start-2 xl:row-start-1">
         <h2 className="text-heading font-semibold text-ink">
           Public Booking Link
         </h2>
+        <p className="mt-2 text-sm text-ink-muted">
+          Guests book through this URL. Changing the slug breaks links already shared.
+        </p>
         <Card className="mt-4">
           <PublicLinkEditor
             calendarId={id}
@@ -54,7 +59,7 @@ export default async function CalendarSettingsPage({ params }: PageProps) {
           />
         </Card>
       </section>
-      <section>
+      <section className="min-w-0 xl:col-start-1 xl:row-start-1">
         <h2 className="text-heading font-semibold text-ink">
           Calendar Settings
         </h2>

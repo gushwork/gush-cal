@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 describe("SP-12 member list", () => {
-  it("uses Avatar, min height, and chevron affordance", () => {
+  it("renders a clean table with Avatar, min row height, and chevron affordance", () => {
     const source = readFileSync(
       join(process.cwd(), "components/calendar-admin/member-list.tsx"),
       "utf8",
@@ -11,5 +11,7 @@ describe("SP-12 member list", () => {
     expect(source).toContain("Avatar");
     expect(source).toContain("min-h-14");
     expect(source).toContain("ChevronRight");
+    expect(source).toContain("<table");
+    expect(source).toContain("uppercase tracking-wide");
   });
 });
