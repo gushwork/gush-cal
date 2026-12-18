@@ -12,6 +12,8 @@ export type BookingSuccessPanelProps = {
   calendarName?: string;
   bookAnotherHref?: string;
   meetingsHref?: string;
+  /** Resets the booking view in place (instead of navigating to `bookAnotherHref`). */
+  onBookAnother?: () => void;
   /** Guest's reschedule/cancel links (same as in the calendar invite). */
   manageLinks?: ManageLinks;
 };
@@ -45,9 +47,10 @@ export function BookingSuccessPanel({
   calendarName,
   bookAnotherHref,
   meetingsHref,
+  onBookAnother,
   manageLinks,
 }: BookingSuccessPanelProps) {
-  const showAdminLinks = Boolean(bookAnotherHref || meetingsHref);
+  const showAdminLinks = Boolean(bookAnotherHref || meetingsHref || onBookAnother);
 
   return (
     <div
@@ -148,7 +151,11 @@ export function BookingSuccessPanel({
           className="animate-fade-up mt-6 flex flex-wrap justify-center gap-3 border-t border-border/60 pt-4 print:hidden"
           style={{ animationDelay: "320ms" }}
         >
-          {bookAnotherHref ? (
+          {onBookAnother ? (
+            <Button type="button" variant="secondary" size="sm" onClick={onBookAnother}>
+              Book another meeting
+            </Button>
+          ) : bookAnotherHref ? (
             <Button asChild variant="secondary" size="sm">
               <Link href={bookAnotherHref}>Book another meeting</Link>
             </Button>

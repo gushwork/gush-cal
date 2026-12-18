@@ -1,3 +1,5 @@
+import { BookingIdentity } from "@/components/booking/week-booking/booking-identity";
+import { WEEK_BOOKING_CARD_CLASS } from "@/components/booking/week-booking/layout";
 import { AdminPanelSkeleton } from "@/components/calendar-admin/admin-panel-skeleton";
 import { PageContainer } from "@/components/layout/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -98,6 +100,75 @@ export function BookingFlowSkeleton({ className }: { className?: string }) {
         </div>
       </div>
     </LoadingRegion>
+  );
+}
+
+function WeekGridSkeleton() {
+  return (
+    <LoadingRegion
+      label="Loading open times"
+      className="flex min-h-[28rem] min-w-0 flex-1 flex-col"
+    >
+      <div className="flex items-center gap-3 border-b border-neutral-100 px-6 py-3">
+        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-6 w-40" />
+      </div>
+      <div className="h-16 border-b border-neutral-100" />
+      <div className="bg-hatch flex-1" />
+    </LoadingRegion>
+  );
+}
+
+/**
+ * Week booking view. `guest` (public page) adds the sidebar; with
+ * `calendarName` its real heading renders on the server, before the view
+ * hydrates. `scheduler` is the toolbar + grid card on the admin page.
+ */
+export function WeekBookingSkeleton({
+  variant = "guest",
+  calendarName,
+  description,
+}: {
+  variant?: "guest" | "scheduler";
+  calendarName?: string;
+  description?: string;
+}) {
+  if (variant === "scheduler") {
+    return (
+      <div className={WEEK_BOOKING_CARD_CLASS.scheduler}>
+        <WeekGridSkeleton />
+      </div>
+    );
+  }
+
+  return (
+    <div className={WEEK_BOOKING_CARD_CLASS.guest}>
+      <div className="flex shrink-0 flex-col gap-6 border-b border-neutral-100 p-4 sm:p-6 lg:w-80 lg:border-r lg:border-b-0">
+        {calendarName ? (
+          <BookingIdentity calendarName={calendarName} />
+        ) : (
+          <div className="space-y-4">
+            <Skeleton className="size-16 rounded-full" />
+            <Skeleton className="h-7 w-48 max-w-full" />
+          </div>
+        )}
+        <div className="space-y-3">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-5 w-52 max-w-full" />
+        </div>
+        {description ? (
+          <p className="text-sm leading-body text-neutral-600">{description}</p>
+        ) : (
+          <Skeleton className="h-4 w-56 max-w-full" />
+        )}
+        <div className="hidden space-y-3 lg:mt-auto lg:block">
+          <Skeleton className="mx-auto h-5 w-32" />
+          <Skeleton className="h-52 w-full" />
+        </div>
+      </div>
+      <WeekGridSkeleton />
+    </div>
   );
 }
 

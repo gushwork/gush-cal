@@ -181,6 +181,16 @@
   box-shadow: var(--shadow-s4);
 }
 
+/* Unavailable time on the public booking week grid. */
+@utility bg-hatch {
+  background-color: var(--colors-neutral-25);
+  background-image: repeating-linear-gradient(
+    135deg,
+    var(--colors-neutral-100) 0 1px,
+    transparent 1px 9px
+  );
+}
+
 ::selection {
   background: var(--colors-primary-100);
   color: var(--ink);

@@ -11,7 +11,7 @@ Agent-facing guide to find code quickly. Read `CONTEXT.md` first for domain lang
 | DB row to domain mapping | `lib/db/mappers.ts` |
 | Calendar + Members + Scheduler bundle | `lib/db/assemble-calendar-bundle.ts`, `components/calendar-admin/load-calendar-bundle.ts` |
 | Migrations | `drizzle/*.sql`, `drizzle/meta/*.json` |
-| Public booking by slug | `app/book/[slug]/page.tsx`, `app/api/book/[slug]/route.ts` |
+| Public booking by slug | `app/book/[slug]/page.tsx`, `components/booking/week-booking/`, `app/api/book/[slug]/route.ts` |
 | Admin Calendar pages | `app/(admin)/calendars/**/page.tsx`, `app/(admin)/calendars/[id]/layout.tsx` |
 | Calendar CRUD API | `app/api/calendars/route.ts`, `app/api/calendars/[id]/route.ts` |
 | Member CRUD API | `app/api/calendars/[id]/members/**/route.ts` |
@@ -65,7 +65,7 @@ Admin pages live under `app/(admin)/`:
 - `app/(admin)/calendars/[id]/api-keys/page.tsx`: Calendar API keys with usage metadata.
 - `app/(admin)/calendars/[id]/sequences/page.tsx`: Email sequences.
 - `app/(admin)/calendars/[id]/availability/page.tsx`: availability grid.
-- `app/(admin)/calendars/[id]/book/page.tsx`: Scheduler booking flow.
+- `app/(admin)/calendars/[id]/book/page.tsx`: Scheduler booking (week view, `variant="scheduler"`).
 - `app/(admin)/calendars/[id]/meetings/page.tsx`: Meeting list.
 - `app/(admin)/calendars/[id]/members/**/page.tsx`: Member create/edit.
 
@@ -76,7 +76,7 @@ App Admin pages:
 
 Public booking pages:
 
-- `app/book/[slug]/page.tsx`: public booking flow.
+- `app/book/[slug]/page.tsx`: public booking week view (`WeekBookingView variant="guest"`).
 - `app/book/not-found.tsx`: public not-found CTA.
 
 Guest manage pages (targets of the links in invites and emails; all render `ManageMeetingPage`):
@@ -145,7 +145,13 @@ Policies:
 
 ### Booking
 
-- Client flow: `components/booking/booking-flow.tsx`.
+- UI for both booking pages: `components/booking/week-booking/week-booking-view.tsx` (`WeekBookingView`), a week view: `week-grid.tsx` shows open time (union of slots) on a hatched grid with one button per slot; choosing a time opens a details popover. Phones (< 768px) show one day at a time.
+  - `variant="guest"` (`/book/[slug]`): `booking-sidebar.tsx` with Calendar name, meeting-length switch, timezone select and `mini-month.tsx`; popover `confirm-details-form.tsx` (name, email, optional guests and note; event subject "{guest name} and {Calendar name}"). Team links/picker and member links resolve in `use-booking-target.ts`; success shows manage links.
+  - `variant="scheduler"` (`/calendars/[id]/book`): length and timezone in `booking-toolbar.tsx`, mini month in a popover on the date label; popover `scheduler-details-form.tsx` (invitees, subject, message via `InviteeForm`, plus "N members free"); success offers Book another / View meetings.
+  - Slots load per month grid (whole weeks around a month, clipped to the booking window) through `use-month-grid-slots.ts`, cached per duration, timezone, Team and Member. Pure date math: `week-math.ts`; display formats: `format.ts`; card sizes shared with `WeekBookingSkeleton`: `layout.ts`.
+  - Deep links `?date=&time=&duration=` preselect a time (the availability grid links to the Scheduler page this way).
+- Confirm request + response classification: `components/booking/submit-booking.ts`.
+- Guest reschedule (manage page) still uses the month picker + slot list: `steps/booking-date-panel.tsx`, `booking-calendar.tsx`, `slot-picker.tsx`.
 - Deep links from availability grid: `components/booking/parse-booking-deep-link.ts`, `components/availability-grid/bookable-overlay.tsx`.
 - Slot query parsing/caching: `lib/booking/parse-slots-query.ts`, `lib/booking/slots-cache.ts`, `lib/booking/get-slots.ts`.
 - Confirm: `lib/booking/confirm-booking.ts`.
@@ -205,9 +211,9 @@ Important invariant: Scheduler OAuth is identity only. Calendar API reads/writes
 ### Loading and data
 
 - Route loading/error boundaries: `app/(admin)/calendars/{loading,error}.tsx` (full page), `app/(admin)/calendars/[id]/{loading,error}.tsx` (content pane; header + sidebar stay mounted), `app/book/[slug]/{loading,error}.tsx`, `app/manage/[token]/{loading,error}.tsx`.
-- Shared skeletons: `components/layout/route-skeletons.tsx` (also `BookingFlowSkeleton`); error UI: `components/layout/route-error.tsx`; panel skeleton: `components/calendar-admin/admin-panel-skeleton.tsx`.
+- Shared skeletons: `components/layout/route-skeletons.tsx` (also `BookingPageSkeleton` for manage pages, and `WeekBookingSkeleton`, which server-renders the public page's heading); error UI: `components/layout/route-error.tsx`; panel skeleton: `components/calendar-admin/admin-panel-skeleton.tsx`.
 - Admin panels receive server-loaded `initial*` props from their page (`teams`, `links`, `scheduling`, `policies`, `integrations`, `api-keys`, `sequences`, `meetings`); client `load*()` functions only reload after mutations. Settings shape shared with the API: `loadClientCalendarSettings()` in `lib/scheduling/load-scheduling-settings.ts`. Public booking metadata: `lib/booking/public-booking-metadata.ts` (used by `app/book/[slug]/page.tsx` and `app/api/book/[slug]/route.ts`).
-- Hydration safety: `lib/ui/use-is-client.ts`, `components/ui/client-only.tsx` (booking wizard, availability grid, manage page), `components/ui/local-date-time.tsx`. Server-only env (`APP_URL`) reaches client components as an `appUrl` prop.
+- Hydration safety: `lib/ui/use-is-client.ts`, `lib/ui/use-media-query.ts`, `components/ui/client-only.tsx` (booking views, availability grid, manage page), `components/ui/local-date-time.tsx`. Server-only env (`APP_URL`) reaches client components as an `appUrl` prop.
 - Guidance and verification scripts: `.agents/skills/page-loading-performance/`.
 
 ## Tests And Commands

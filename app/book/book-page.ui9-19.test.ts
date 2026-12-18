@@ -10,10 +10,6 @@ const publicBookPagePath = join(
   process.cwd(),
   "app/book/[slug]/page.tsx",
 );
-const bookingFlowPath = join(
-  process.cwd(),
-  "components/booking/booking-flow.tsx",
-);
 
 describe("SP-19 book pages and flow integration", () => {
   it("admin book page uses PageHeader.actions with secondary View meetings button", () => {
@@ -43,14 +39,13 @@ describe("SP-19 book pages and flow integration", () => {
     expect(source).not.toContain('subtitle="Pick a time that works for you."');
   });
 
-  it("booking-flow clears slotsCacheRef on timezone change", () => {
-    const source = readFileSync(bookingFlowPath, "utf8");
-    expect(source).toContain("function handleTimezoneChange");
-    expect(source).toMatch(
-      /handleTimezoneChange[\s\S]*slotsCacheRef\.current = new Map\(\)/,
-    );
-    expect(source).toContain("BookingDatePanel");
-    expect(source).toContain("BookingDurationPanel");
-    expect(source).toContain("BookingDetailsPanel");
+  it("both book pages render the week booking view", () => {
+    const admin = readFileSync(adminBookPagePath, "utf8");
+    const guest = readFileSync(publicBookPagePath, "utf8");
+    expect(admin).toContain('variant="scheduler"');
+    expect(admin).toContain("WeekBookingView");
+    expect(admin).toContain("meetingsHref");
+    expect(guest).toContain('variant="guest"');
+    expect(guest).toContain("WeekBookingView");
   });
 });

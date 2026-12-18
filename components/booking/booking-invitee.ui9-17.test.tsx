@@ -3,8 +3,6 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
 import { BookingSuccessPanel } from "./booking-success";
-import { BookingSummary } from "./booking-summary";
-import { BookingDetailsPanel } from "./steps/booking-details-panel";
 import {
   InviteeForm,
   isGuestEmailValid,
@@ -18,25 +16,6 @@ const sampleMeeting: PublicMeeting = {
   subject: "Intro call",
   meetLink: "https://meet.google.com/abc-defg-hij",
 };
-
-describe("SP-17 BookingSummary", () => {
-  it("renders meeting summary fields", () => {
-    const html = renderToStaticMarkup(
-      <BookingSummary
-        dateKey="2026-06-08"
-        startsAt="2026-06-08T14:00:00.000Z"
-        durationMinutes={30}
-        viewerTimezone="UTC"
-        calendarName="Sales Team"
-      />,
-    );
-
-    expect(html).toContain("Your meeting");
-    expect(html).toContain("Sales Team");
-    expect(html).toContain("30 min");
-    expect(html).toContain('aria-label="Meeting summary"');
-  });
-});
 
 describe("SP-17 InviteeForm", () => {
   it("uses FormField and validates guest email", () => {
@@ -112,29 +91,5 @@ describe("SP-17 BookingSuccessPanel", () => {
     );
     expect(source).toContain("print:hidden");
     expect(source).toContain("print:bg-white");
-  });
-});
-
-describe("SP-17 BookingDetailsPanel", () => {
-  it("composes summary and invitee form", () => {
-    const html = renderToStaticMarkup(
-      <BookingDetailsPanel
-        calendarName="Demo"
-        dateKey="2026-06-08"
-        startsAt="2026-06-08T14:00:00.000Z"
-        durationMinutes={30}
-        viewerTimezone="UTC"
-        invitees=""
-        subject="Meet"
-        body=""
-        onInviteesChange={() => {}}
-        onSubjectChange={() => {}}
-        onBodyChange={() => {}}
-        onContinue={() => {}}
-      />,
-    );
-
-    expect(html).toContain("Your meeting");
-    expect(html).toContain("Subject");
   });
 });
