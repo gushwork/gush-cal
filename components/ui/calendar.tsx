@@ -26,7 +26,8 @@ function Calendar({
       className={cn("w-full", className)}
       classNames={{
         root: cn("w-full", defaults.root),
-        months: cn("flex flex-col gap-4", defaults.months),
+        // `nav` is absolutely positioned; anchor it here, not to the page.
+        months: cn("relative flex flex-col gap-4", defaults.months),
         month: cn("flex w-full flex-col gap-3", defaults.month),
         month_caption: cn(
           "relative flex items-center justify-center pb-1",

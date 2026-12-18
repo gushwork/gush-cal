@@ -6,10 +6,11 @@ export type CardProps = React.HTMLAttributes<HTMLDivElement> & {
   padding?: "sm" | "md" | "lg";
 };
 
+// Phones get one step less padding so forms keep their width.
 const paddingMap = {
   sm: "p-4",
-  md: "p-6",
-  lg: "p-8",
+  md: "p-4 sm:p-6",
+  lg: "p-6 sm:p-8",
 };
 
 export function Card({

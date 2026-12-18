@@ -36,7 +36,7 @@ export function PageHeader({
         </Link>
       )}
       <div className="flex items-start justify-between gap-4">
-        <h1 className="font-grotesk text-[28px] leading-heading font-semibold tracking-tight text-neutral-900">
+        <h1 className="font-grotesk text-2xl leading-heading font-semibold tracking-tight text-neutral-900 sm:text-[28px]">
           {title}
         </h1>
         {actions && <div className="shrink-0">{actions}</div>}

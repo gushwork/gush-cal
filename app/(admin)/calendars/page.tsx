@@ -94,10 +94,20 @@ export default async function CalendarsListPage() {
         />
       ) : (
         <div className="space-y-[var(--section-gap)]">
-          <dl className="grid grid-cols-1 divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <dl className="grid grid-cols-3 divide-x divide-neutral-100 overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3">
             <SummaryStat icon={CalendarDays} label="Calendars" value={items.length} />
-            <SummaryStat icon={Users} label="Members across calendars" value={totalMembers} />
-            <SummaryStat icon={CalendarClock} label="Upcoming meetings" value={totalUpcoming} />
+            <SummaryStat
+              icon={Users}
+              label="Members across calendars"
+              shortLabel="Members"
+              value={totalMembers}
+            />
+            <SummaryStat
+              icon={CalendarClock}
+              label="Upcoming meetings"
+              shortLabel="Upcoming"
+              value={totalUpcoming}
+            />
           </dl>
 
           <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
@@ -137,19 +147,29 @@ export default async function CalendarsListPage() {
 function SummaryStat({
   icon: Icon,
   label,
+  shortLabel,
   value,
 }: {
   icon: React.ComponentType<{ className?: string }>;
   label: string;
+  /** Shown instead of `label` on phones. */
+  shortLabel?: string;
   value: number;
 }) {
   return (
-    <div className="flex flex-col gap-1.5 px-6 py-4">
-      <dt className="flex items-center gap-1.5 text-sm text-neutral-600">
-        <Icon className="h-4 w-4 text-primary-500" aria-hidden />
-        {label}
+    <div className="flex min-w-0 flex-col gap-1.5 px-3 py-3 sm:px-6 sm:py-4">
+      <dt className="flex items-center gap-1.5 text-xs text-neutral-600 sm:text-sm">
+        <Icon className="h-4 w-4 shrink-0 text-primary-500" aria-hidden />
+        {shortLabel ? (
+          <>
+            <span className="truncate sm:hidden">{shortLabel}</span>
+            <span className="hidden sm:inline">{label}</span>
+          </>
+        ) : (
+          <span className="truncate">{label}</span>
+        )}
       </dt>
-      <dd className="numeric font-grotesk text-2xl font-semibold text-neutral-900">
+      <dd className="numeric font-grotesk text-xl font-semibold text-neutral-900 sm:text-2xl">
         {value}
       </dd>
     </div>
@@ -205,9 +225,9 @@ function CalendarCard({
 
 function CardStat({ label, value }: { label: string; value: string }) {
   return (
-    <div className="min-w-0 px-4 py-3">
+    <div className="min-w-0 px-3 py-3 sm:px-4">
       <dt className="text-xs text-neutral-500">{label}</dt>
-      <dd className="numeric mt-0.5 truncate font-grotesk text-lg font-semibold text-neutral-900">
+      <dd className="numeric mt-0.5 font-grotesk text-base font-semibold break-words text-neutral-900 sm:text-lg">
         {value}
       </dd>
     </div>

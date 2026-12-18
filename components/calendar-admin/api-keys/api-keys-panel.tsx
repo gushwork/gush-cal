@@ -168,13 +168,13 @@ export function ApiKeysPanel({
       ) : (
         <div className="overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[48rem] text-left text-sm">
+            <table className="w-full text-left text-sm lg:min-w-[48rem]">
               <thead className="border-b border-neutral-100 bg-neutral-25 text-xs font-semibold uppercase tracking-wide text-neutral-600">
                 <tr>
                   <th className="px-4 py-3">Name</th>
-                  <th className="px-4 py-3">Created by</th>
-                  <th className="px-4 py-3">Created</th>
-                  <th className="px-4 py-3">Last used</th>
+                  <th className="hidden px-4 py-3 lg:table-cell">Created by</th>
+                  <th className="hidden px-4 py-3 md:table-cell">Created</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">Last used</th>
                   <th className="px-4 py-3">Status</th>
                   <th className="px-4 py-3" />
                 </tr>
@@ -184,16 +184,20 @@ export function ApiKeysPanel({
                   <tr key={key.id}>
                     <td className="px-4 py-3 font-medium text-neutral-900">
                       {key.name}
+                      {/* Phones: last use folds under the name. */}
+                      <span className="mt-0.5 block text-xs font-normal text-neutral-500 sm:hidden">
+                        Last used <LocalDateTime value={key.lastUsedAt} emptyLabel="never" />
+                      </span>
                     </td>
-                    <td className="px-4 py-3 text-neutral-600">
+                    <td className="hidden px-4 py-3 text-neutral-600 lg:table-cell">
                       {key.createdBy
                         ? `${key.createdBy.name} (${key.createdBy.email})`
                         : "—"}
                     </td>
-                    <td className="px-4 py-3 text-neutral-600">
+                    <td className="hidden px-4 py-3 text-neutral-600 md:table-cell">
                       <LocalDateTime value={key.createdAt} />
                     </td>
-                    <td className="px-4 py-3 text-neutral-600">
+                    <td className="hidden px-4 py-3 text-neutral-600 sm:table-cell">
                       <LocalDateTime value={key.lastUsedAt} />
                     </td>
                     <td className="px-4 py-3">
@@ -208,7 +212,7 @@ export function ApiKeysPanel({
                       </span>
                     </td>
                     <td className="px-4 py-3 text-right">
-                      <div className="flex justify-end gap-2">
+                      <div className="flex flex-wrap justify-end gap-2">
                         {!key.revokedAt ? (
                           <Button
                             type="button"

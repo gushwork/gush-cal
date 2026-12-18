@@ -42,7 +42,9 @@ export default async function CalendarDetailLayout({
 
       <div className="min-w-0 flex-1 px-[var(--page-px)] py-[var(--page-py)]">
         <div className="max-w-[var(--content-admin)]">
+          {/* Phones already show the section strip and header "Calendars" link. */}
           <Breadcrumbs
+            className="hidden sm:block"
             items={[
               { label: "Calendars", href: "/calendars" },
               { label: bundle.name, href: `/calendars/${id}` },

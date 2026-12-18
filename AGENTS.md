@@ -25,6 +25,7 @@ This repo is indexed with [graphify](https://github.com/safishamsi/graphify), a 
 
 - Follow `.agents/skills/gushwork-ui-design/SKILL.md` (Gushwork tokens, cards, tables, badges) for any UI work, with `frontend-design` for composition. Both are tracked in `skills-lock.json`; restore or update them with `npx skills install` / `npx skills update`. Add skills with `npx skills add <owner/repo> --skill <name> -a claude-code -a cursor -a antigravity` so all three agents get them.
 - Pages use the screen width: no narrow centered containers for app pages. Use `PageContainer` (120rem cap), grids that add columns as space grows, and side columns for secondary content rather than empty gutters. Keep form fields readable with field grids or `.settings-row`, not full-width inputs.
+- Check phones too (360px and 390px): no page-level sideways scroll, stat strips stay three-up, and tables hide secondary columns below `sm`/`md` (folding key facts under the first cell) so actions stay on screen.
 
 ## Documentation Maintenance Rule
 
