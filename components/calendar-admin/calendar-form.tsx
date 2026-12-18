@@ -153,14 +153,23 @@ export function CalendarForm(props: CalendarFormProps) {
       {error ? <AlertBanner variant="error">{error}</AlertBanner> : null}
 
       <FormSection title="Standard settings">
-        <Label className="space-y-1.5">
-          Name
-          <Input
-            required
-            value={name}
-            onChange={(e) => setName(e.target.value)}
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <Label className="space-y-1.5">
+            Name
+            <Input
+              required
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Label>
+
+          <TimezoneSelect
+            value={timezone}
+            onChange={setTimezone}
+            label="Calendar timezone"
+            disabled={saving}
           />
-        </Label>
+        </div>
 
         <div className="space-y-1.5">
           <p className="text-sm font-medium text-ink">Durations</p>
@@ -179,14 +188,7 @@ export function CalendarForm(props: CalendarFormProps) {
           />
         </div>
 
-        <TimezoneSelect
-          value={timezone}
-          onChange={setTimezone}
-          label="Calendar timezone"
-          disabled={saving}
-        />
-
-        <div className="space-y-1.5">
+        <div className="max-w-4xl space-y-1.5">
           <p className="text-sm text-ink-muted">
             Availability windows are interpreted in {timezone}. Per-member
             overrides can be set on the member edit page.
@@ -200,37 +202,37 @@ export function CalendarForm(props: CalendarFormProps) {
       </FormSection>
 
       <AdvancedSettingsSection description="Booking window, notice period, and meeting caps.">
-        <Label className="block max-w-xs space-y-1.5">
-          Booking window (days)
-          <Input
-            type="number"
-            min={1}
-            required
-            value={bookingWindowDays}
-            onChange={(e) => setBookingWindowDays(Number(e.target.value))}
-          />
-          <span className="block text-xs text-ink-muted">
-            How far ahead invitees can schedule.
-          </span>
-        </Label>
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 2xl:grid-cols-4">
+          <Label className="block space-y-1.5">
+            Booking window (days)
+            <Input
+              type="number"
+              min={1}
+              required
+              value={bookingWindowDays}
+              onChange={(e) => setBookingWindowDays(Number(e.target.value))}
+            />
+            <span className="block text-xs text-ink-muted">
+              How far ahead invitees can schedule.
+            </span>
+          </Label>
 
-        <Label className="block max-w-xs space-y-1.5">
-          Minimum notice (hours)
-          <Input
-            type="number"
-            min={0}
-            max={720}
-            required
-            value={minNoticeHours}
-            onChange={(e) => setMinNoticeHours(Number(e.target.value))}
-          />
-          <span className="block text-xs text-ink-muted">
-            Earliest bookable slot must be at least this many hours away.
-          </span>
-        </Label>
+          <Label className="block space-y-1.5">
+            Minimum notice (hours)
+            <Input
+              type="number"
+              min={0}
+              max={720}
+              required
+              value={minNoticeHours}
+              onChange={(e) => setMinNoticeHours(Number(e.target.value))}
+            />
+            <span className="block text-xs text-ink-muted">
+              Earliest bookable slot must be at least this many hours away.
+            </span>
+          </Label>
 
-        <div className="grid grid-cols-2 gap-4">
-          <Label className="space-y-1.5">
+          <Label className="block space-y-1.5">
             Max meetings / day
             <Input
               type="number"
@@ -238,8 +240,11 @@ export function CalendarForm(props: CalendarFormProps) {
               value={defaultMaxPerDay}
               onChange={(e) => setDefaultMaxPerDay(Number(e.target.value))}
             />
+            <span className="block text-xs text-ink-muted">
+              Default per Member; Members can override it.
+            </span>
           </Label>
-          <Label className="space-y-1.5">
+          <Label className="block space-y-1.5">
             Max meetings / week
             <Input
               type="number"
@@ -247,6 +252,9 @@ export function CalendarForm(props: CalendarFormProps) {
               value={defaultMaxPerWeek}
               onChange={(e) => setDefaultMaxPerWeek(Number(e.target.value))}
             />
+            <span className="block text-xs text-ink-muted">
+              Default per Member; Members can override it.
+            </span>
           </Label>
         </div>
       </AdvancedSettingsSection>

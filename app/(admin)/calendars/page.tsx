@@ -1,13 +1,19 @@
 import { pageTitle } from "@/lib/brand/metadata";
 import { PageContainer } from "@/components/layout/page-container";
-import { Badge, Button, Card, EmptyState, PageHeader } from "@/components/ui";
+import { Button, EmptyState, PageHeader } from "@/components/ui";
 import { getSchedulerId } from "@/lib/auth";
 import { getDb } from "@/lib/db/client";
 import { toCalendar } from "@/lib/db/mappers";
 import { calendarMembers, calendars, meetings } from "@/lib/db/schema";
-import { cn } from "@/lib/ui/cn";
 import { and, count, desc, eq, gte, isNull } from "drizzle-orm";
-import { Calendar, CalendarDays, ChevronRight } from "lucide-react";
+import {
+  ArrowUpRight,
+  Calendar,
+  CalendarClock,
+  CalendarDays,
+  Plus,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -57,6 +63,9 @@ export default async function CalendarsListPage() {
     upcomingRows.map((row) => [row.calendarId, row.upcoming]),
   );
 
+  const totalMembers = rows.reduce((sum, row) => sum + row.memberCount, 0);
+  const totalUpcoming = upcomingRows.reduce((sum, row) => sum + row.upcoming, 0);
+
   return (
     <PageContainer>
       <PageHeader
@@ -64,7 +73,10 @@ export default async function CalendarsListPage() {
         subtitle="Manage shared calendars and member availability."
         actions={
           <Button asChild size="md">
-            <Link href="/calendars/new">New Calendar</Link>
+            <Link href="/calendars/new">
+              <Plus className="h-4 w-4" aria-hidden />
+              New Calendar
+            </Link>
           </Button>
         }
       />
@@ -81,51 +93,123 @@ export default async function CalendarsListPage() {
           }
         />
       ) : (
-        <Card padding="sm" className="divide-y divide-border overflow-hidden p-0">
-          <ul>
-            {items.map((cal) => {
-              const memberCount = memberCountByCalendar.get(cal.id) ?? 0;
-              const upcomingCount = upcomingByCalendar.get(cal.id) ?? 0;
-              return (
-                <li key={cal.id}>
-                  <Link
-                    href={`/calendars/${cal.id}`}
-                    className={cn(
-                      "interactive-row interactive flex min-h-11 items-center gap-4 px-6 py-4",
-                      "hover:bg-primary-soft/40",
-                    )}
-                  >
-                    <span
-                      aria-hidden
-                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-primary-soft text-primary"
-                    >
-                      <Calendar className="h-5 w-5" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block font-medium text-ink">{cal.name}</span>
-                      <span className="mt-1 flex flex-wrap items-center gap-2">
-                        <Badge variant="muted">
-                          {memberCount} member{memberCount === 1 ? "" : "s"}
-                        </Badge>
-                        <Badge variant="muted">{cal.durations.join(", ")} min</Badge>
-                        {upcomingCount > 0 && (
-                          <Badge variant="muted">
-                            {upcomingCount} upcoming
-                          </Badge>
-                        )}
-                      </span>
-                    </span>
-                    <ChevronRight
-                      className="h-5 w-5 shrink-0 text-ink-muted"
-                      aria-hidden
-                    />
-                  </Link>
-                </li>
-              );
-            })}
+        <div className="space-y-[var(--section-gap)]">
+          <dl className="grid grid-cols-1 divide-y divide-neutral-100 overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+            <SummaryStat icon={CalendarDays} label="Calendars" value={items.length} />
+            <SummaryStat icon={Users} label="Members across calendars" value={totalMembers} />
+            <SummaryStat icon={CalendarClock} label="Upcoming meetings" value={totalUpcoming} />
+          </dl>
+
+          <ul className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {items.map((cal) => (
+              <li key={cal.id} className="min-w-0">
+                <CalendarCard
+                  id={cal.id}
+                  name={cal.name}
+                  slug={cal.slug}
+                  durations={cal.durations}
+                  memberCount={memberCountByCalendar.get(cal.id) ?? 0}
+                  upcomingCount={upcomingByCalendar.get(cal.id) ?? 0}
+                />
+              </li>
+            ))}
+            <li className="min-w-0">
+              <Link
+                href="/calendars/new"
+                className="interactive flex h-full min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-neutral-200 bg-white/60 text-sm font-medium text-neutral-600 hover:border-primary-300 hover:bg-primary-25 hover:text-primary"
+              >
+                <span
+                  aria-hidden
+                  className="flex h-9 w-9 items-center justify-center rounded-full border border-current"
+                >
+                  <Plus className="h-4 w-4" />
+                </span>
+                New Calendar
+              </Link>
+            </li>
           </ul>
-        </Card>
+        </div>
       )}
     </PageContainer>
+  );
+}
+
+function SummaryStat({
+  icon: Icon,
+  label,
+  value,
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  value: number;
+}) {
+  return (
+    <div className="flex flex-col gap-1.5 px-6 py-4">
+      <dt className="flex items-center gap-1.5 text-sm text-neutral-600">
+        <Icon className="h-4 w-4 text-primary-500" aria-hidden />
+        {label}
+      </dt>
+      <dd className="numeric font-grotesk text-2xl font-semibold text-neutral-900">
+        {value}
+      </dd>
+    </div>
+  );
+}
+
+function CalendarCard({
+  id,
+  name,
+  slug,
+  durations,
+  memberCount,
+  upcomingCount,
+}: {
+  id: string;
+  name: string;
+  slug: string;
+  durations: number[];
+  memberCount: number;
+  upcomingCount: number;
+}) {
+  return (
+    <Link
+      href={`/calendars/${id}`}
+      className="interactive group flex h-full flex-col overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3 transition-shadow hover:border-primary-200 hover:shadow-s4"
+    >
+      <div className="flex items-start gap-3 p-4">
+        <span
+          aria-hidden
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[var(--radius-control)] bg-primary-soft text-primary"
+        >
+          <Calendar className="h-5 w-5" />
+        </span>
+        <span className="min-w-0 flex-1">
+          <span className="block truncate font-medium text-ink">{name}</span>
+          <span className="mt-0.5 block truncate text-sm text-neutral-500">
+            /book/{slug}
+          </span>
+        </span>
+        <ArrowUpRight
+          className="h-4 w-4 shrink-0 text-neutral-500 transition-colors group-hover:text-primary"
+          aria-hidden
+        />
+      </div>
+      <dl className="mt-auto grid grid-cols-[1fr_1fr_1.4fr] divide-x divide-neutral-100 border-t border-neutral-100 bg-neutral-25/60">
+        <CardStat label={memberCount === 1 ? "Member" : "Members"} value={String(memberCount)} />
+        <CardStat label="Upcoming" value={String(upcomingCount)} />
+        <CardStat label="Lengths" value={`${durations.join(" · ")}m`} />
+      </dl>
+    </Link>
+  );
+}
+
+function CardStat({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="min-w-0 px-4 py-3">
+      <dt className="text-xs text-neutral-500">{label}</dt>
+      <dd className="numeric mt-0.5 truncate font-grotesk text-lg font-semibold text-neutral-900">
+        {value}
+      </dd>
+    </div>
   );
 }

@@ -220,7 +220,7 @@ export function SchedulingPanel({
         onSubmit={handleSave}
         className="min-w-0 space-y-8 rounded-xl border border-neutral-100 bg-white p-4 shadow-s3 sm:p-6"
       >
-        <section className="space-y-4">
+        <section className="settings-row space-y-4">
           <h2 className="font-grotesk text-lg font-medium text-neutral-900">
             Member assignment
           </h2>
@@ -236,7 +236,7 @@ export function SchedulingPanel({
           />
         </section>
 
-        <section className="space-y-4 border-t border-neutral-100 pt-6">
+        <section className="settings-row space-y-4 border-t border-neutral-100 pt-6">
           <h2 className="font-grotesk text-lg font-medium text-neutral-900">
             Team pool
           </h2>
@@ -273,7 +273,7 @@ export function SchedulingPanel({
           </div>
         </section>
 
-        <section className="space-y-4 border-t border-neutral-100 pt-6">
+        <section className="settings-row space-y-4 border-t border-neutral-100 pt-6">
           <h2 className="font-grotesk text-lg font-medium text-neutral-900">
             Reschedule
           </h2>
@@ -290,7 +290,7 @@ export function SchedulingPanel({
         </section>
 
         {settings.scheduling.assignmentMode === "weighted_round_robin" ? (
-          <section className="space-y-4 border-t border-neutral-100 pt-6">
+          <section className="settings-row space-y-4 border-t border-neutral-100 pt-6">
             <div>
               <h2 className="font-grotesk text-lg font-medium text-neutral-900">
                 Member weights

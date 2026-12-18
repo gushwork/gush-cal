@@ -3,9 +3,9 @@ import { CopyLinkButton } from "@/components/calendar-admin/copy-link-button";
 import { loadCalendarBundle } from "@/components/calendar-admin/load-calendar-bundle";
 import { publicBookingUrl } from "@/components/calendar-admin/validation";
 import { Breadcrumbs } from "@/components/layout/breadcrumbs";
-import { PageContainer } from "@/components/layout/page-container";
-import { PageHeader } from "@/components/ui";
+import { Button, PageHeader } from "@/components/ui";
 import { getSchedulerId } from "@/lib/auth";
+import { ExternalLink } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
 type LayoutProps = {
@@ -13,6 +13,10 @@ type LayoutProps = {
   params: Promise<{ id: string }>;
 };
 
+/**
+ * Calendar workspace: a navigation rail pinned to the left edge (a scrolling
+ * strip below `lg`) and a content pane that fills the rest of the viewport.
+ */
 export default async function CalendarDetailLayout({
   children,
   params,
@@ -31,26 +35,40 @@ export default async function CalendarDetailLayout({
   const bookingUrl = publicBookingUrl(bundle.slug);
 
   return (
-    <PageContainer>
-      <Breadcrumbs
-        items={[
-          { label: "Calendars", href: "/calendars" },
-          { label: bundle.name, href: `/calendars/${id}` },
-        ]}
-      />
+    <div className="flex min-w-0 flex-1 flex-col lg:flex-row">
+      <aside className="min-w-0 border-b border-neutral-100 bg-white lg:sticky lg:top-[var(--header-h)] lg:h-[calc(100dvh-var(--header-h))] lg:w-[var(--rail-w)] lg:shrink-0 lg:overflow-y-auto lg:border-r lg:border-b-0">
+        <CalendarSidebar calendarId={id} calendarName={bundle.name} />
+      </aside>
 
-      <PageHeader
-        title={bundle.name}
-        subtitle={`Public link: ${bookingUrl}`}
-        actions={<CopyLinkButton url={bookingUrl} />}
-      />
+      <div className="min-w-0 flex-1 px-[var(--page-px)] py-[var(--page-py)]">
+        <div className="max-w-[var(--content-admin)]">
+          <Breadcrumbs
+            items={[
+              { label: "Calendars", href: "/calendars" },
+              { label: bundle.name, href: `/calendars/${id}` },
+            ]}
+          />
 
-      <div className="flex min-w-0 flex-col gap-6 lg:flex-row lg:items-start lg:gap-8">
-        <aside className="min-w-0 w-full shrink-0 border-b border-neutral-100 pb-3 lg:w-auto lg:border-0 lg:pb-0 lg:sticky lg:top-6 lg:self-start">
-          <CalendarSidebar calendarId={id} />
-        </aside>
-        <div className="min-w-0 flex-1 overflow-x-hidden">{children}</div>
+          <PageHeader
+            compact
+            title={bundle.name}
+            subtitle={`Public link: ${bookingUrl}`}
+            actions={
+              <div className="flex items-center gap-2">
+                <Button asChild variant="secondary" className="hidden sm:inline-flex">
+                  <a href={bookingUrl} target="_blank" rel="noopener noreferrer">
+                    <ExternalLink className="h-4 w-4" aria-hidden />
+                    Open page
+                  </a>
+                </Button>
+                <CopyLinkButton url={bookingUrl} />
+              </div>
+            }
+          />
+
+          <div className="min-w-0 overflow-x-clip">{children}</div>
+        </div>
       </div>
-    </PageContainer>
+    </div>
   );
 }

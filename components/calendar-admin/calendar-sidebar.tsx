@@ -35,6 +35,8 @@ type NavGroup = {
 
 export type CalendarSidebarProps = {
   calendarId: string;
+  /** Shown as the rail's heading on large screens. */
+  calendarName?: string;
 };
 
 function buildGroups(calendarId: string): NavGroup[] {
@@ -109,7 +111,16 @@ function isItemActive(pathname: string, item: NavItem): boolean {
   return pathname === item.href || pathname.startsWith(`${item.href}/`);
 }
 
-export function CalendarSidebar({ calendarId }: CalendarSidebarProps) {
+function initials(name: string): string {
+  const letters = name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => word[0]);
+  return letters.join("").toUpperCase() || "C";
+}
+
+export function CalendarSidebar({ calendarId, calendarName }: CalendarSidebarProps) {
   const pathname = usePathname();
   const groups = buildGroups(calendarId);
   const navRef = useRef<HTMLElement>(null);
@@ -133,8 +144,27 @@ export function CalendarSidebar({ calendarId }: CalendarSidebarProps) {
     <nav
       ref={navRef}
       aria-label="Calendar navigation"
-      className="-mx-[var(--page-px)] w-auto min-w-0 shrink-0 overflow-x-auto px-[var(--page-px)] [scrollbar-width:none] lg:mx-0 lg:w-56 lg:overflow-visible lg:px-0"
+      className="w-auto min-w-0 overflow-x-auto px-[var(--page-px)] py-2 [scrollbar-width:none] lg:overflow-visible lg:px-3 lg:py-5"
     >
+      {calendarName && (
+        <Link
+          href={`/calendars/${calendarId}`}
+          className="interactive mb-5 hidden items-center gap-3 rounded-lg px-3 py-2 hover:bg-neutral-25 lg:flex"
+        >
+          <span
+            aria-hidden
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary-25 font-grotesk text-sm font-semibold text-primary"
+          >
+            {initials(calendarName)}
+          </span>
+          <span className="min-w-0">
+            <span className="block truncate text-sm font-semibold text-neutral-900">
+              {calendarName}
+            </span>
+            <span className="block text-xs text-neutral-500">Calendar</span>
+          </span>
+        </Link>
+      )}
       <div className="flex w-max items-center gap-1 lg:block lg:w-auto lg:space-y-6">
         {groups.map((group, groupIndex) => (
           <div
