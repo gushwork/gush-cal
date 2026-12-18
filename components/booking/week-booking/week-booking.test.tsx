@@ -151,6 +151,33 @@ describe("MiniMonth", () => {
     expect(html).toContain("line-through");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Previous month"/);
   });
+
+  it("shows open days of the neighbouring month in the shared week", () => {
+    // January 2027 starts on a Friday; Dec 27–31 share its first week.
+    const html = renderToStaticMarkup(
+      <MiniMonth
+        month={{ year: 2027, month: 1 }}
+        onMonthChange={() => {}}
+        todayKey="2026-12-18"
+        windowStartKey="2026-12-18"
+        windowEndKey="2027-01-17"
+        slotCounts={
+          new Map([
+            ["2026-12-28", 6],
+            ["2027-01-04", 3],
+          ])
+        }
+        visibleDays={daysFrom("2026-12-27", 7)}
+        onSelectDate={() => {}}
+      />,
+    );
+    expect(html).toContain("January 2027");
+    expect(html).toMatch(
+      /<button[^>]*aria-pressed="true"[^>]*aria-label="Monday, December 28, 6 open times"/,
+    );
+    expect(html).toContain('aria-label="Sunday, December 27, no open times"');
+    expect(html).not.toContain("<span aria-hidden=\"true\"></span>");
+  });
 });
 
 describe("DurationSwitcher", () => {
@@ -162,6 +189,21 @@ describe("DurationSwitcher", () => {
     expect(html).toContain('aria-label="Meeting length"');
     expect(html.match(/aria-checked="true"/g)).toHaveLength(1);
     expect(html).toContain("60 min");
+    expect(html).toContain("grid-flow-col");
+    expect(html).not.toContain("flex-wrap");
+  });
+
+  it("uses compact one-row labels when there are many lengths", () => {
+    const html = renderToStaticMarkup(
+      <DurationSwitcher
+        durations={[15, 30, 45, 60, 90]}
+        value={15}
+        onChange={() => {}}
+      />,
+    );
+    expect(html.match(/role="radio"/g)).toHaveLength(5);
+    expect(html).toContain('90<span aria-hidden="true">m</span><span class="sr-only"> min</span>');
+    expect(html).not.toContain("90 min<");
   });
 });
 

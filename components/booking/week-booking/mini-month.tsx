@@ -90,11 +90,9 @@ export function MiniMonth({
         ))}
 
         {days.map((key) => {
+          // Days of the neighbouring months that share a week with this one
+          // are shown too: their week can be the one on the grid.
           const inMonth = compareMonths(monthOf(key), month) === 0;
-          if (!inMonth) {
-            return <span key={key} aria-hidden />;
-          }
-
           const inWindow = key >= windowStartKey && key <= windowEndKey;
           const count = slotCounts?.get(key) ?? 0;
           const known = slotCounts !== null;
@@ -121,13 +119,15 @@ export function MiniMonth({
                   "interactive flex size-9 items-center justify-center rounded-full text-sm tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
                   available &&
                     !isVisible &&
-                    "bg-neutral-50 font-semibold text-neutral-900 hover:bg-neutral-100",
+                    "bg-neutral-50 font-semibold hover:bg-neutral-100",
+                  available && !isVisible && (inMonth ? "text-neutral-900" : "text-neutral-600"),
                   available &&
                     isVisible &&
                     "bg-primary-100 font-semibold text-primary-600 hover:bg-primary-200",
                   !available &&
                     !unavailable &&
-                    "text-neutral-800 hover:bg-neutral-50",
+                    (inMonth ? "text-neutral-800" : "text-neutral-500"),
+                  !available && !unavailable && "hover:bg-neutral-50",
                   unavailable &&
                     "cursor-default text-neutral-200 line-through decoration-neutral-200",
                   isToday && "ring-1 ring-neutral-500 ring-inset",

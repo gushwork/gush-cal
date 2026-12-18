@@ -10,10 +10,24 @@ export type DurationSwitcherProps = {
   durations: number[];
   value: number;
   onChange: (minutes: number) => void;
+  className?: string;
 };
 
-/** Segmented control for the meeting length (a radio group). */
-export function DurationSwitcher({ durations, value, onChange }: DurationSwitcherProps) {
+/** More options than this switch to compact labels ("15m") to stay on one row. */
+const FULL_LABEL_MAX_OPTIONS = 3;
+
+/**
+ * Segmented control for the meeting length (a radio group). Segments share the
+ * width equally and never wrap; with many lengths the labels shorten to "15m"
+ * (still announced as "15 min").
+ */
+export function DurationSwitcher({
+  durations,
+  value,
+  onChange,
+  className,
+}: DurationSwitcherProps) {
+  const compact = durations.length > FULL_LABEL_MAX_OPTIONS;
   const groupRef = useRef<HTMLDivElement>(null);
 
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -40,7 +54,10 @@ export function DurationSwitcher({ durations, value, onChange }: DurationSwitche
       ref={groupRef}
       role="radiogroup"
       aria-label="Meeting length"
-      className="inline-flex flex-wrap gap-1 rounded-xl bg-neutral-50 p-1"
+      className={cn(
+        "inline-grid auto-cols-fr grid-flow-col gap-1 rounded-xl bg-neutral-50 p-1",
+        className,
+      )}
       onKeyDown={handleKeyDown}
     >
       {durations.map((minutes) => {
@@ -55,13 +72,22 @@ export function DurationSwitcher({ durations, value, onChange }: DurationSwitche
             data-minutes={minutes}
             onClick={() => onChange(minutes)}
             className={cn(
-              "interactive rounded-lg px-2.5 py-1 text-sm font-medium whitespace-nowrap outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              "interactive rounded-lg py-1.5 text-center text-sm font-medium whitespace-nowrap tabular-nums outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50",
+              compact ? "px-1.5" : "px-3",
               selected
                 ? "bg-white text-neutral-900 shadow-sm"
                 : "text-neutral-500 hover:text-neutral-900",
             )}
           >
-            {minutes} min
+            {compact ? (
+              <>
+                {minutes}
+                <span aria-hidden>m</span>
+                <span className="sr-only"> min</span>
+              </>
+            ) : (
+              `${minutes} min`
+            )}
           </button>
         );
       })}
