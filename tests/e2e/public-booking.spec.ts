@@ -116,7 +116,7 @@ test.describe("public booking page", () => {
     testInfo.annotations.push({ type: "server", description: e2eBaseUrl() });
   });
 
-  test("valid slug renders booking wizard shell", async ({ page }) => {
+  test("valid slug renders the week view", async ({ page }) => {
     skipUnlessSeed();
     await page.goto(`/book/${e2eSlug}`);
 
@@ -125,8 +125,9 @@ test.describe("public booking page", () => {
         page.getByRole("heading", { name: e2eCalendarName, level: 1 }),
       ).toBeVisible();
     }
-    await expect(page.getByRole("button", { name: /continue/i })).toBeVisible();
     await expect(page.getByText(/pick a time/i)).toBeVisible();
+    await expect(page.getByRole("button", { name: /^today$/i })).toBeVisible();
+    await expect(page.getByTestId("week-grid")).toBeVisible();
   });
 
   test("seeded calendar metadata API returns public calendar", async ({

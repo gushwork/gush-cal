@@ -22,6 +22,7 @@ import { BookingDatePanel } from "@/components/booking/steps/booking-date-panel"
 import { BookingDetailsPanel } from "@/components/booking/steps/booking-details-panel";
 import { BookingDurationPanel } from "@/components/booking/steps/booking-duration-panel";
 import { SlotPicker } from "@/components/booking/slot-picker";
+import { submitBooking } from "@/components/booking/submit-booking";
 import { TeamPicker, type TeamOption } from "@/components/booking/team-picker";
 import {
   defaultViewerTimezone,
@@ -658,67 +659,29 @@ export function BookingFlow({
     setSubmitting(true);
     setError(null);
     try {
-      const res = await fetch(confirmApiPath, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const data = (await res.json()) as {
-        meeting?: PublicMeeting;
-        error?: string;
-        message?: string;
-        manageUrl?: string;
-        duplicateWarning?: { existingMeetingId: string; manageUrl: string };
-        redirectUrl?: string;
-        manageLinks?: ManageLinks;
-      };
-
-      if (data.error === "DUPLICATE_MEETING") {
-        setError(
-          data.manageUrl
-            ? "You already have a meeting. Use the manage link in your email or pick another time."
-            : "You already have a meeting scheduled with this email.",
-        );
-        return;
+      const result = await submitBooking(confirmApiPath, payload);
+      switch (result.kind) {
+        case "duplicate":
+        case "failed":
+          setError(result.message);
+          return;
+        case "slot-taken":
+        case "min-notice":
+          setStep("time");
+          setSelectedStartsAt(null);
+          slotsCacheRef.current = new Map();
+          await loadMonthSlots();
+          toast(result.message, { variant: "error" });
+          setError(result.message);
+          return;
+        case "booked":
+          await completeBookingSuccess(result.meeting, {
+            duplicateWarning: result.duplicateWarning,
+            redirectUrl: result.redirectUrl,
+            manageLinks: result.manageLinks,
+          });
+          return;
       }
-
-      if (res.status === 409) {
-        setStep("time");
-        setSelectedStartsAt(null);
-        slotsCacheRef.current = new Map();
-        await loadMonthSlots();
-        const message = "That time was just taken. Please pick another slot.";
-        toast(message, { variant: "error" });
-        setError(message);
-        return;
-      }
-
-      if (data.error === "MIN_NOTICE_VIOLATION") {
-        setStep("time");
-        setSelectedStartsAt(null);
-        slotsCacheRef.current = new Map();
-        await loadMonthSlots();
-        const message =
-          data.message ??
-          "This time is too soon. Pick a slot further in the future.";
-        toast(message, { variant: "error" });
-        setError(message);
-        return;
-      }
-
-      if (!res.ok) {
-        throw new Error(data.error ?? "Booking failed");
-      }
-
-      if (data.meeting) {
-        await completeBookingSuccess(data.meeting, {
-          duplicateWarning: data.duplicateWarning,
-          redirectUrl: data.redirectUrl,
-          manageLinks: data.manageLinks,
-        });
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Booking failed");
     } finally {
       setSubmitting(false);
     }

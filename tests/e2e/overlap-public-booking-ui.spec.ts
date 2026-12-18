@@ -8,30 +8,33 @@ test.beforeAll(async () => {
   serverAvailable = await isE2eServerReachable(e2eBaseUrl());
 });
 
-test.describe("public booking wizard shell", () => {
+test.describe("public booking week view", () => {
   test.beforeEach(({ page: _page }, testInfo) => {
     test.skip(!serverAvailable, serverSkipMessage);
     test.skip(!e2e.calendarSlug, "Run `npm run seed:e2e`.");
     testInfo.annotations.push({ type: "server", description: e2eBaseUrl() });
   });
 
-  test("shows duration step and advances to date step", async ({ page }) => {
+  test("shows the Calendar sidebar and opens the details form on an open time", async ({
+    page,
+  }) => {
     await page.goto(`/book/${e2e.calendarSlug}`);
 
     await expect(page.getByText(/pick a time/i)).toBeVisible();
     await expect(
       page.getByRole("heading", { name: e2e.calendarName, level: 1 }),
     ).toBeVisible();
+    await expect(page.getByLabel("Time zone")).toBeVisible();
+    await expect(page.getByTestId("mini-month")).toBeVisible();
 
-    const durationChip = page.getByRole("button", { name: /30 min/i }).first();
-    await expect(durationChip).toBeVisible();
-    await durationChip.click();
+    const firstTime = page.locator("[data-slot-start]").first();
+    await expect(firstTime).toBeAttached({ timeout: 15_000 });
+    await firstTime.click();
 
-    await expect(page.getByRole("button", { name: /^continue$/i })).toBeEnabled();
-    await page.getByRole("button", { name: /^continue$/i }).click();
-
-    await expect(page.getByRole("heading", { name: /^date$/i })).toBeVisible({
-      timeout: 15_000,
-    });
+    await expect(
+      page.getByRole("heading", { name: /confirm your details/i }),
+    ).toBeVisible();
+    await expect(page.getByLabel(/your full name/i)).toBeFocused();
+    await expect(page.getByRole("button", { name: /^schedule$/i })).toBeVisible();
   });
 });
