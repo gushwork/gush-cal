@@ -11,6 +11,7 @@ import {
   Calendar,
   CalendarClock,
   CalendarDays,
+  Clock,
   Plus,
   Users,
 } from "lucide-react";
@@ -214,10 +215,24 @@ function CalendarCard({
           aria-hidden
         />
       </div>
-      <dl className="mt-auto grid grid-cols-[1fr_1fr_1.4fr] divide-x divide-neutral-100 border-t border-neutral-100 bg-neutral-25/60">
+      {/* Lengths are a variable-length list: chips wrap cleanly here, while the
+          footer stays one line so footers line up across a grid row. */}
+      <div className="flex items-start gap-2 px-4 pb-4">
+        <Clock className="mt-1 h-3.5 w-3.5 shrink-0 text-neutral-500" aria-hidden />
+        <ul aria-label="Meeting lengths" className="flex flex-wrap gap-1.5">
+          {durations.map((minutes) => (
+            <li
+              key={minutes}
+              className="numeric rounded-full border border-neutral-100 bg-neutral-25 px-2 py-0.5 text-xs font-medium whitespace-nowrap text-neutral-800"
+            >
+              {minutes} min
+            </li>
+          ))}
+        </ul>
+      </div>
+      <dl className="mt-auto grid grid-cols-2 divide-x divide-neutral-100 border-t border-neutral-100 bg-neutral-25/60">
         <CardStat label={memberCount === 1 ? "Member" : "Members"} value={String(memberCount)} />
         <CardStat label="Upcoming" value={String(upcomingCount)} />
-        <CardStat label="Lengths" value={`${durations.join(" · ")}m`} />
       </dl>
     </Link>
   );
@@ -227,7 +242,7 @@ function CardStat({ label, value }: { label: string; value: string }) {
   return (
     <div className="min-w-0 px-3 py-3 sm:px-4">
       <dt className="text-xs text-neutral-500">{label}</dt>
-      <dd className="numeric mt-0.5 font-grotesk text-base font-semibold break-words text-neutral-900 sm:text-lg">
+      <dd className="numeric mt-0.5 truncate font-grotesk text-base font-semibold text-neutral-900 sm:text-lg">
         {value}
       </dd>
     </div>
