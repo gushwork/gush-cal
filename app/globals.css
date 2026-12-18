@@ -1,8 +1,11 @@
 @import "tailwindcss";
 
-/* Plan docs and agent skills use shorthand Tailwind examples — exclude from class detection */
+/* Plan docs and agent skills/rules use shorthand Tailwind examples — exclude from class detection */
 @source not "../docs/**";
 @source not "../.agents/**";
+@source not "../.claude/**";
+@source not "../.cursor/**";
+@source not "../graphify-out/**";
 
 @custom-variant dark (&:is(.dark *));
 

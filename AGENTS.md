@@ -12,7 +12,7 @@ These instructions are mandatory for all agents and harnesses working in this re
 
 This repo is indexed with [graphify](https://github.com/safishamsi/graphify), a knowledge graph of the codebase. Use it to find code and trace relationships before falling back to broad grep/glob searches.
 
-- Setup (once per machine): `uv tool install graphifyy` (or `pipx install graphifyy`; Python 3.10+), then `graphify claude install --project` for Claude Code or `graphify codex install` / `graphify cursor install` for other agents. Optionally `graphify hook install` to rebuild the graph on commit and branch checkout.
+- Setup (once per machine): `uv tool install graphifyy` (or `pipx install graphifyy`; Python 3.10+). The project integrations are committed, so nothing else is needed for Claude Code (`.claude/skills/graphify/`, `.claude/settings.json` hooks that call `graphify`), Cursor (`.cursor/rules/graphify.mdc`) or Antigravity (`.agents/rules/`, `.agents/workflows/`, `.agents/skills/graphify/`). Re-run `graphify claude install --project`, `graphify cursor install` or `graphify antigravity install` (plus `graphify install --project --platform antigravity`) only to refresh them. Antigravity's MCP server is per machine: see the snippet `graphify antigravity install` prints for `~/.gemini/antigravity/mcp_config.json`. Optionally `graphify hook install` to rebuild the graph on commit and branch checkout.
 - `graphify-out/` is gitignored and local to each checkout. If `graphify-out/graph.json` is missing, build it with `/graphify .`; after pulling or switching branches, refresh with `graphify update .`. Code-only builds run offline and need no API key.
 - Query before searching:
   - `graphify query "<question>"`: scoped subgraph for a plain-language question (e.g. "where is slot eligibility decided?").
@@ -20,6 +20,11 @@ This repo is indexed with [graphify](https://github.com/safishamsi/graphify), a 
   - `graphify explain "<concept>"`: explain one node and its neighbours.
   - `graphify-out/GRAPH_REPORT.md`: highlights and community overview.
 - The graph complements, not replaces, `CONTEXT.md` (domain language) and `docs/CODEMAP.md` (curated map). Verify graph answers against the source before editing, and if the graph looks stale, refresh it.
+
+## UI Design
+
+- Follow `.agents/skills/gushwork-ui-design/SKILL.md` (Gushwork tokens, cards, tables, badges) for any UI work, with `frontend-design` for composition. Both are tracked in `skills-lock.json`; restore or update them with `npx skills install` / `npx skills update`. Add skills with `npx skills add <owner/repo> --skill <name> -a claude-code -a cursor -a antigravity` so all three agents get them.
+- Pages use the screen width: no narrow centered containers for app pages. Use `PageContainer` (120rem cap), grids that add columns as space grows, and side columns for secondary content rather than empty gutters. Keep form fields readable with field grids or `.settings-row`, not full-width inputs.
 
 ## Documentation Maintenance Rule
 
