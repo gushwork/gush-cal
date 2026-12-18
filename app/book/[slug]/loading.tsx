@@ -1,10 +1,10 @@
 import { PageContainer } from "@/components/layout/page-container";
-import { PublicBookingSkeleton } from "@/components/layout/route-skeletons";
+import { WeekBookingSkeleton } from "@/components/layout/route-skeletons";
 
 export default function PublicBookLoading() {
   return (
     <PageContainer variant="booking">
-      <PublicBookingSkeleton />
+      <WeekBookingSkeleton />
     </PageContainer>
   );
 }

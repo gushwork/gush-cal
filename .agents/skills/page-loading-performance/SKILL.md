@@ -20,7 +20,7 @@ How pages in this app stay fast. Read `docs/CODEMAP.md` (UI, Brand, Layout → L
 4. **Parallelize independent awaits.** Sequential awaits cost one database round trip each in production (Fly → Supabase).
 5. **Nothing that depends on the viewer's clock, locale, or timezone may render on the server.** Server HTML is rendered in UTC; a mismatch makes React discard the server HTML and re-render on the client (slow, and it flickers).
    - Single timestamps: `<LocalDateTime value={iso} />` (`components/ui/local-date-time.tsx`).
-   - Whole widgets (booking wizard, availability grid, meetings list, manage page): `<ClientOnly fallback={<Skeleton…/>}>` (`components/ui/client-only.tsx`) or `useIsClient()` (`lib/ui/use-is-client.ts`).
+   - Whole widgets (booking week views, availability grid, meetings list, manage page): `<ClientOnly fallback={<Skeleton…/>}>` (`components/ui/client-only.tsx`) or `useIsClient()` (`lib/ui/use-is-client.ts`).
    - Defaults like "browser timezone": derive them after hydration (`isClient ? browserTz : "UTC"`) instead of putting them in `useState` initializers.
    - Never read `window`/`document` during render, and never read server-only env (`APP_URL`, `PORT`) in a client component. Pass `getAppUrl()` from the server as a prop.
 6. **Phones:** the Calendar sidebar is a horizontal scrolling strip below `lg`. Content must start above the fold, and nothing may bleed outside an `overflow-hidden` ancestor (no negative margins inside the Calendar content pane).

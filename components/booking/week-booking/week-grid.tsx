@@ -47,6 +47,8 @@ export type WeekGridProps = {
   wrapSelected?: (block: ReactElement) => ReactNode;
   /** Floating status pill shown over the top of the grid. */
   status?: ReactNode;
+  /** Extra line for a time, e.g. "3 members free"; also read by screen readers. */
+  slotDetail?: (slot: Slot) => string | null;
   className?: string;
 };
 
@@ -67,12 +69,28 @@ function blockStyle(
   startMinute: number,
   endMinute: number,
   toY: (minute: number) => number,
-): { style: CSSProperties; compact: boolean } {
+): { style: CSSProperties; compact: boolean; tall: boolean } {
   const height = Math.max((endMinute - startMinute) * PX_PER_MINUTE - 2, 12);
   return {
     style: { top: toY(startMinute) + 1, height },
     compact: height < 26,
+    tall: height >= 40,
   };
+}
+
+function BlockLabel({
+  time,
+  detail,
+}: {
+  time: string;
+  detail: string | null;
+}) {
+  return (
+    <span className="flex min-w-0 flex-col gap-1">
+      <span className="truncate">{time}</span>
+      {detail ? <span className="truncate font-medium opacity-80">{detail}</span> : null}
+    </span>
+  );
 }
 
 function nearestBandIndex(bands: SlotBand[], minute: number): number {
@@ -97,6 +115,7 @@ export function WeekGrid({
   onSelectSlot,
   wrapSelected,
   status,
+  slotDetail,
   className,
 }: WeekGridProps) {
   const bodyRef = useRef<HTMLDivElement>(null);
@@ -287,7 +306,12 @@ export function WeekGrid({
                   )}
                   style={selectedGeometry.style}
                 >
-                  {formatSlotTime(selectedBand.slot.startsAt, timezone)}
+                  <BlockLabel
+                    time={formatSlotTime(selectedBand.slot.startsAt, timezone)}
+                    detail={
+                      selectedGeometry.tall ? (slotDetail?.(selectedBand.slot) ?? null) : null
+                    }
+                  />
                 </div>
               ) : null;
 
@@ -328,6 +352,7 @@ export function WeekGrid({
                 {bands.map((band, idx) => {
                   const { startsAt } = band.slot;
                   const isSelected = startsAt === selectedStartsAt;
+                  const detail = slotDetail?.(band.slot);
                   return (
                     <button
                       key={startsAt}
@@ -341,7 +366,7 @@ export function WeekGrid({
                         startsAt,
                         band.slot.durationMinutes,
                         timezone,
-                      )}`}
+                      )}${detail ? `, ${detail}` : ""}`}
                       className="absolute inset-x-0 z-10 cursor-pointer outline-none"
                       style={{
                         top: toY(band.start),
@@ -374,7 +399,12 @@ export function WeekGrid({
                     )}
                     style={hoveredGeometry.style}
                   >
-                    {formatSlotTime(hoveredBand.slot.startsAt, timezone)}
+                    <BlockLabel
+                      time={formatSlotTime(hoveredBand.slot.startsAt, timezone)}
+                      detail={
+                        hoveredGeometry.tall ? (slotDetail?.(hoveredBand.slot) ?? null) : null
+                      }
+                    />
                   </div>
                 ) : null}
 

@@ -1,24 +1,8 @@
 "use client";
 
-import {
-  CalendarX2,
-  ChevronLeft,
-  ChevronRight,
-  Clock,
-  Globe,
-  Loader2,
-  MousePointerClick,
-  Users,
-} from "lucide-react";
-import { usePathname, useSearchParams } from "next/navigation";
-import {
-  useEffect,
-  useId,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
+import { CalendarX2, Loader2, MousePointerClick } from "lucide-react";
+import { useSearchParams } from "next/navigation";
+import { useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { BookingSuccessPanel } from "@/components/booking/booking-success";
 import { DuplicatePrompt } from "@/components/booking/duplicate-prompt";
 import {
@@ -33,22 +17,17 @@ import {
   type BookingDeepLink,
 } from "@/components/booking/parse-booking-deep-link";
 import { submitBooking } from "@/components/booking/submit-booking";
-import { TeamPicker, type TeamOption } from "@/components/booking/team-picker";
+import { TeamPicker } from "@/components/booking/team-picker";
 import { defaultViewerTimezone } from "@/components/booking/timezone-selector";
 import type { DateKey } from "@/components/booking/types";
 import { AlertBanner } from "@/components/ui/alert-banner";
-import { Button } from "@/components/ui/button";
-import {
-  Popover,
-  PopoverAnchor,
-  PopoverContent,
-} from "@/components/ui/popover";
+import { Popover, PopoverAnchor, PopoverContent } from "@/components/ui/popover";
 import { toast } from "@/components/ui/toast";
 import type { ManageLinks } from "@/lib/meeting-tokens/links";
-import { parseBookingUrlContext } from "@/lib/routing/parse-request-path";
-import type { ConfirmBookingBody, PublicMeeting } from "@/lib/types";
+import type { ConfirmBookingBody, PublicMeeting, Slot } from "@/lib/types";
 import { useMediaQuery } from "@/lib/ui/use-media-query";
-import { BookingIdentity } from "./booking-identity";
+import { BookingSidebar, MeetingLength, ViewerTimezone } from "./booking-sidebar";
+import { BookingToolbar } from "./booking-toolbar";
 import {
   BOOKING_NAME_INPUT_ID,
   ConfirmDetailsForm,
@@ -58,14 +37,19 @@ import {
   type BookingDetails,
   type BookingDetailsErrors,
 } from "./confirm-details-form";
-import {
-  formatDurationLong,
-  formatRangeLabel,
-  formatShortDate,
-  formatTimezoneOption,
-} from "./format";
+import { formatRangeLabel, formatShortDate } from "./format";
+import { WEEK_BOOKING_CARD_CLASS } from "./layout";
 import { MiniMonth } from "./mini-month";
-import { DurationSwitcher, TimezoneSelect } from "./sidebar-controls";
+import {
+  defaultSchedulerDetails,
+  membersFreeLabel,
+  SCHEDULER_INVITEES_INPUT_ID,
+  SchedulerDetailsForm,
+  validateSchedulerDetails,
+  type SchedulerDetails,
+  type SchedulerDetailsErrors,
+} from "./scheduler-details-form";
+import { useBookingTarget, type BookingTargetMetadata } from "./use-booking-target";
 import { useMonthGridSlots } from "./use-month-grid-slots";
 import { WeekGrid } from "./week-grid";
 import {
@@ -82,33 +66,37 @@ import {
 /** Below this width the grid shows one day at a time. */
 const PHONE_QUERY = "(max-width: 767px)";
 
-export type PublicBookingViewProps = {
+/**
+ * `guest`: public page with a sidebar (Calendar, length, timezone, month) and
+ * a name/email form. `scheduler`: admin page inside the Calendar layout, with
+ * the controls in the toolbar and an invitees/subject/message form.
+ */
+export type WeekBookingVariant = "guest" | "scheduler";
+
+export type WeekBookingViewProps = {
+  variant: WeekBookingVariant;
   calendarName: string;
-  /** Short line under the duration and timezone, e.g. the booking window. */
-  description: string;
   durations: number[];
   bookingWindowDays: number;
-  calendarSlug: string;
   slotsApiPath: string;
   confirmApiPath: string;
-  /** Server-loaded Teams and team selection mode. */
-  initialMetadata: {
-    teams: TeamOption[];
-    teamSelectionMode: string | null;
-  };
+  /** Guest: line under the length and timezone, e.g. the booking window. */
+  description?: string;
+  /** Guest: resolves team and member links. */
+  calendarSlug?: string;
+  /** Guest: server-loaded Teams and team selection mode. */
+  initialMetadata?: BookingTargetMetadata;
+  /** Scheduler: "View meetings" link after booking. */
+  meetingsHref?: string;
 };
+
+type DetailsErrors = BookingDetailsErrors & SchedulerDetailsErrors;
 
 function initialAnchorKey(deepLink: BookingDeepLink | null): DateKey {
   return deepLink?.date ?? toDateKey(new Date(), defaultViewerTimezone());
 }
 
-function StatusPill({
-  icon,
-  children,
-}: {
-  icon: ReactNode;
-  children: ReactNode;
-}) {
+function StatusPill({ icon, children }: { icon: ReactNode; children: ReactNode }) {
   return (
     <div
       role="status"
@@ -122,31 +110,36 @@ function StatusPill({
   );
 }
 
+function slotsMembersFree(slot: Slot): string {
+  return membersFreeLabel(slot.eligibleMemberCount);
+}
+
 /**
- * Public booking page in a week view: the Calendar on the left (meeting
- * length, timezone, month), open times on a week grid on the right, and a
- * "Confirm your details" popover on the chosen time. Slots come from the same
- * public slots API as before, so the slot engine still decides availability.
+ * Week-view booking: open times on a week grid and a details popover on the
+ * chosen time. Slots come from the slots API, so the slot engine (guest or
+ * admin policy) still decides what is bookable.
  */
-export function PublicBookingView({
+export function WeekBookingView({
+  variant,
   calendarName,
-  description,
   durations,
   bookingWindowDays,
-  calendarSlug,
   slotsApiPath,
   confirmApiPath,
+  description,
+  calendarSlug,
   initialMetadata,
-}: PublicBookingViewProps) {
+  meetingsHref,
+}: WeekBookingViewProps) {
+  const isGuest = variant === "guest";
   const searchParams = useSearchParams();
-  const pathname = usePathname();
-  const urlContext = useMemo(
-    () => parseBookingUrlContext(calendarSlug, pathname, searchParams),
-    [calendarSlug, pathname, searchParams],
-  );
   const deepLink = useMemo(
     () => parseBookingDeepLink(searchParams, durations),
     [searchParams, durations],
+  );
+  const target = useBookingTarget(
+    isGuest ? (calendarSlug ?? null) : null,
+    isGuest ? (initialMetadata ?? null) : null,
   );
   const isPhone = useMediaQuery(PHONE_QUERY);
   const popoverTitleId = useId();
@@ -169,77 +162,26 @@ export function PublicBookingView({
   const [miniMonth, setMiniMonth] = useState<YearMonth>(() =>
     monthOf(initialAnchorKey(deepLink)),
   );
+  const [monthPickerOpen, setMonthPickerOpen] = useState(false);
   const [selectedStartsAt, setSelectedStartsAt] = useState<string | null>(null);
-  const [details, setDetails] = useState<BookingDetails>(EMPTY_BOOKING_DETAILS);
+  const [guestDetails, setGuestDetails] = useState<BookingDetails>(EMPTY_BOOKING_DETAILS);
   const [showGuests, setShowGuests] = useState(false);
   const [showNote, setShowNote] = useState(false);
-  const [detailsErrors, setDetailsErrors] = useState<BookingDetailsErrors>({});
+  const [schedulerDetails, setSchedulerDetails] = useState<SchedulerDetails>(() =>
+    defaultSchedulerDetails(calendarName),
+  );
+  const [detailsErrors, setDetailsErrors] = useState<DetailsErrors>({});
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmed, setConfirmed] = useState<{
     meeting: PublicMeeting;
     manageLinks?: ManageLinks;
   } | null>(null);
-  const [duplicateManageUrl, setDuplicateManageUrl] = useState<string | null>(
-    null,
-  );
+  const [duplicateManageUrl, setDuplicateManageUrl] = useState<string | null>(null);
 
   const todayKey = toDateKey(windowStart, timezone);
   const windowStartKey = todayKey;
   const windowEndKey = toDateKey(windowEnd, timezone);
-
-  // --- Booking target: team from the URL or picker, member from the URL ---
-  const teams = initialMetadata.teams;
-  const teamFromUrl = urlContext.teamSlug
-    ? (teams.find((team) => team.slug === urlContext.teamSlug) ?? null)
-    : null;
-  const [pickedTeamId, setPickedTeamId] = useState<string | null>(null);
-  const teamId = teamFromUrl?.id ?? pickedTeamId;
-  const activeTeam = teams.find((team) => team.id === teamId) ?? null;
-  const needsTeamPicker =
-    teams.length > 1 &&
-    initialMetadata.teamSelectionMode === "url_only" &&
-    !urlContext.teamSlug &&
-    !pickedTeamId;
-
-  // BUG-037: member links (/book/:slug/m/<member>) scope slots and booking to
-  // that member; resolve the member slug to an id before loading slots.
-  const memberSlug = urlContext.memberSlug ?? null;
-  const [memberResolution, setMemberResolution] = useState<{
-    slug: string;
-    memberId: string | null;
-  } | null>(null);
-  const memberResolved =
-    memberSlug === null || memberResolution?.slug === memberSlug;
-  const memberId =
-    memberSlug !== null && memberResolution?.slug === memberSlug
-      ? memberResolution.memberId
-      : null;
-
-  useEffect(() => {
-    if (!memberSlug) {
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      let resolved: string | null = null;
-      try {
-        const res = await fetch(
-          `/api/book/${calendarSlug}/resolve?memberSlug=${encodeURIComponent(memberSlug)}`,
-        );
-        const data = (await res.json()) as { target?: { memberId?: string } };
-        resolved = data.target?.memberId ?? null;
-      } catch {
-        resolved = null;
-      }
-      if (!cancelled) {
-        setMemberResolution({ slug: memberSlug, memberId: resolved });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [calendarSlug, memberSlug]);
 
   // --- Visible days and slot data ---
   const visibleDays = useMemo(
@@ -251,9 +193,7 @@ export function PublicBookingView({
   const gridMonth = useMemo(() => monthOf(firstVisible), [firstVisible]);
   const months = useMemo(
     () =>
-      compareMonths(gridMonth, miniMonth) === 0
-        ? [gridMonth]
-        : [gridMonth, miniMonth],
+      compareMonths(gridMonth, miniMonth) === 0 ? [gridMonth] : [gridMonth, miniMonth],
     [gridMonth, miniMonth],
   );
 
@@ -264,9 +204,9 @@ export function PublicBookingView({
     timezone,
     windowStart,
     windowEnd,
-    teamId,
-    memberId,
-    enabled: memberResolved && !needsTeamPicker,
+    teamId: target.teamId,
+    memberId: target.memberId,
+    enabled: target.memberResolved && !target.needsTeamPicker,
   });
 
   const gridSlots = slotsFor(gridMonth);
@@ -276,8 +216,7 @@ export function PublicBookingView({
   );
   const miniSlots = slotsFor(miniMonth);
   const miniCounts = useMemo(
-    () =>
-      miniSlots ? countSlotsByDate(groupSlotsByDate(miniSlots, timezone)) : null,
+    () => (miniSlots ? countSlotsByDate(groupSlotsByDate(miniSlots, timezone)) : null),
     [miniSlots, timezone],
   );
   const hourRange = useMemo(
@@ -306,8 +245,8 @@ export function PublicBookingView({
     }
   }
 
-  // Deep link (?date=&time=[&duration=]): preselect that time once its
-  // month has loaded.
+  // Deep link (?date=&time=[&duration=], e.g. from the availability grid):
+  // preselect that time once its month has loaded.
   const [deepLinkPending, setDeepLinkPending] = useState(Boolean(deepLink));
   if (deepLinkPending && deepLink && gridSlots !== null) {
     setDeepLinkPending(false);
@@ -325,7 +264,6 @@ export function PublicBookingView({
 
   // --- Navigation ---
   const stepDays = isPhone ? 1 : 7;
-  const canGoBack = firstVisible > windowStartKey;
   const canGoForward = lastVisible < windowEndKey;
   const unit = isPhone ? "day" : "week";
 
@@ -337,7 +275,8 @@ export function PublicBookingView({
 
   function selectDate(key: DateKey) {
     goTo(key);
-    if (isPhone) {
+    setMonthPickerOpen(false);
+    if (isPhone && isGuest) {
       mainRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
     }
   }
@@ -358,33 +297,62 @@ export function PublicBookingView({
     }
   }
 
+  function bookAnother() {
+    setConfirmed(null);
+    setSelectedStartsAt(null);
+    setSchedulerDetails(defaultSchedulerDetails(calendarName));
+    setDetailsErrors({});
+    invalidate();
+  }
+
   // --- Booking ---
+  function buildPayload(slot: Slot): ConfirmBookingBody | null {
+    const errors = isGuest
+      ? validateBookingDetails(guestDetails)
+      : validateSchedulerDetails(schedulerDetails);
+    setDetailsErrors(errors);
+    if (Object.keys(errors).length > 0) {
+      return null;
+    }
+    const base = {
+      startsAt: slot.startsAt,
+      durationMinutes,
+      viewerTimezone: timezone,
+      ...(target.teamId ? { teamId: target.teamId } : {}),
+      ...(target.memberId ? { memberId: target.memberId } : {}),
+    };
+    if (isGuest) {
+      return {
+        ...base,
+        subject: guestMeetingSubject(guestDetails.name, calendarName),
+        body: guestDetails.note.trim(),
+        invitees: parseInviteeLines(guestDetails.guests),
+        guestEmail: guestDetails.email.trim(),
+      };
+    }
+    return {
+      ...base,
+      subject: schedulerDetails.subject.trim(),
+      body: schedulerDetails.body.trim(),
+      invitees: parseInviteeLines(schedulerDetails.invitees),
+    };
+  }
+
   async function schedule(forceDuplicate = false) {
     if (!selectedSlot) {
       return;
     }
-    const errors = validateBookingDetails(details);
-    setDetailsErrors(errors);
-    if (Object.keys(errors).length > 0) {
+    const payload = buildPayload(selectedSlot);
+    if (!payload) {
       return;
     }
 
-    const payload: ConfirmBookingBody = {
-      startsAt: selectedSlot.startsAt,
-      durationMinutes,
-      subject: guestMeetingSubject(details.name, calendarName),
-      body: details.note.trim(),
-      invitees: parseInviteeLines(details.guests),
-      guestEmail: details.email.trim(),
-      viewerTimezone: timezone,
-      ...(teamId ? { teamId } : {}),
-      ...(memberId ? { memberId } : {}),
-      ...(forceDuplicate ? { forceDuplicate: true } : {}),
-    };
-
     setSubmitting(true);
     setError(null);
-    const result = await submitBooking(confirmApiPath, payload);
+    const result = await submitBooking(
+      confirmApiPath,
+      forceDuplicate ? { ...payload, forceDuplicate: true } : payload,
+    );
     setSubmitting(false);
 
     switch (result.kind) {
@@ -416,6 +384,30 @@ export function PublicBookingView({
   }
 
   // --- Main pane ---
+  const miniMonthPicker = (
+    <MiniMonth
+      month={miniMonth}
+      onMonthChange={setMiniMonth}
+      todayKey={todayKey}
+      windowStartKey={windowStartKey}
+      windowEndKey={windowEndKey}
+      slotCounts={miniCounts}
+      visibleDays={visibleDays}
+      onSelectDate={selectDate}
+    />
+  );
+  const meetingLength = {
+    durations,
+    value: confirmed?.meeting.durationMinutes ?? durationMinutes,
+    onChange: changeDuration,
+    readOnly: Boolean(confirmed),
+  };
+  const timezoneControl = {
+    value: timezone,
+    onChange: changeTimezone,
+    readOnly: Boolean(confirmed),
+  };
+
   const bannerError = error ?? loadError;
   let status: ReactNode = null;
   if (gridSlots === null) {
@@ -465,7 +457,9 @@ export function PublicBookingView({
             meeting={confirmed.meeting}
             viewerTimezone={timezone}
             calendarName={calendarName}
-            manageLinks={confirmed.manageLinks}
+            manageLinks={isGuest ? confirmed.manageLinks : undefined}
+            meetingsHref={isGuest ? undefined : meetingsHref}
+            onBookAnother={isGuest ? undefined : bookAnother}
           />
         </div>
       </div>
@@ -489,7 +483,7 @@ export function PublicBookingView({
         </div>
       </div>
     );
-  } else if (needsTeamPicker) {
+  } else if (target.needsTeamPicker) {
     main = (
       <div className="flex flex-1 items-start justify-center overflow-y-auto p-4 sm:p-10">
         <div className="w-full max-w-xl space-y-4">
@@ -497,9 +491,9 @@ export function PublicBookingView({
             Choose a team
           </h2>
           <TeamPicker
-            teams={teams}
-            selectedTeamId={pickedTeamId}
-            onSelect={setPickedTeamId}
+            teams={target.teams}
+            selectedTeamId={target.pickedTeamId}
+            onSelect={target.pickTeam}
           />
         </div>
       </div>
@@ -507,44 +501,36 @@ export function PublicBookingView({
   } else {
     main = (
       <>
-        <div className="flex flex-wrap items-center gap-2 border-b border-neutral-100 px-4 py-3 sm:gap-3 sm:px-6">
-          <Button
-            variant="secondary"
-            size="sm"
-            disabled={visibleDays.includes(todayKey)}
-            onClick={() => goTo(todayKey)}
-          >
-            Today
-          </Button>
-          <div className="flex items-center">
-            <Button
-              variant="ghost"
-              size="sm"
-              className="size-8 p-0"
-              aria-label={`Previous ${unit}`}
-              disabled={!canGoBack}
-              onClick={() => goTo(addDays(anchorKey, -stepDays))}
-            >
-              <ChevronLeft aria-hidden className="size-5" />
-            </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              className="size-8 p-0"
-              aria-label={`Next ${unit}`}
-              disabled={!canGoForward}
-              onClick={() => goTo(addDays(anchorKey, stepDays))}
-            >
-              <ChevronRight aria-hidden className="size-5" />
-            </Button>
-          </div>
-          <h2
-            className="font-grotesk text-lg font-semibold text-neutral-900"
-            aria-live="polite"
-          >
-            {formatRangeLabel(visibleDays)}
-          </h2>
-        </div>
+        <BookingToolbar
+          rangeLabel={formatRangeLabel(visibleDays)}
+          unit={unit}
+          canGoBack={firstVisible > windowStartKey}
+          canGoForward={canGoForward}
+          showsToday={visibleDays.includes(todayKey)}
+          onToday={() => goTo(todayKey)}
+          onBack={() => goTo(addDays(anchorKey, -stepDays))}
+          onForward={() => goTo(addDays(anchorKey, stepDays))}
+          monthPicker={
+            isGuest
+              ? undefined
+              : {
+                  content: miniMonthPicker,
+                  open: monthPickerOpen,
+                  onOpenChange: setMonthPickerOpen,
+                }
+          }
+          controls={
+            isGuest ? undefined : (
+              <>
+                <MeetingLength {...meetingLength} />
+                <ViewerTimezone
+                  {...timezoneControl}
+                  className="flex w-64 max-w-full items-center gap-3"
+                />
+              </>
+            )
+          }
+        />
 
         {bannerError ? (
           <AlertBanner variant="error" className="mx-4 mt-3 sm:mx-6">
@@ -580,6 +566,7 @@ export function PublicBookingView({
           }}
           wrapSelected={(block) => <PopoverAnchor asChild>{block}</PopoverAnchor>}
           status={status}
+          slotDetail={isGuest ? undefined : slotsMembersFree}
         />
       </>
     );
@@ -596,81 +583,25 @@ export function PublicBookingView({
         }
       }}
     >
-      <div
-        data-testid="public-booking"
-        className="flex flex-col overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[38rem] lg:flex-row"
-      >
-        <aside className="flex shrink-0 flex-col gap-6 border-b border-neutral-100 p-4 sm:grid sm:grid-cols-2 sm:gap-8 sm:p-6 lg:flex lg:w-80 lg:gap-6 lg:overflow-y-auto lg:border-r lg:border-b-0">
-          <div className="space-y-6">
-            <BookingIdentity calendarName={calendarName} />
-
-            <ul className="space-y-3 text-sm text-neutral-800">
-              {activeTeam ? (
-                <li className="flex items-center gap-3">
-                  <Users aria-hidden className="size-5 shrink-0 text-neutral-500" />
-                  <span className="min-w-0">
-                    {activeTeam.name}
-                    {pickedTeamId && !confirmed ? (
-                      <button
-                        type="button"
-                        className="interactive ml-2 text-primary hover:underline"
-                        onClick={() => {
-                          setPickedTeamId(null);
-                          setSelectedStartsAt(null);
-                        }}
-                      >
-                        Change
-                      </button>
-                    ) : null}
-                  </span>
-                </li>
-              ) : null}
-              <li className="flex items-start gap-3">
-                <Clock aria-hidden className="mt-1 size-5 shrink-0 text-neutral-500" />
-                {durations.length > 1 && !confirmed ? (
-                  <DurationSwitcher
-                    durations={durations}
-                    value={durationMinutes}
-                    onChange={changeDuration}
-                  />
-                ) : (
-                  <span className="py-0.5">
-                    {formatDurationLong(
-                      confirmed?.meeting.durationMinutes ?? durationMinutes,
-                    )}
-                  </span>
-                )}
-              </li>
-              <li className="flex items-center gap-3">
-                <Globe aria-hidden className="size-5 shrink-0 text-neutral-500" />
-                {confirmed ? (
-                  <span>{formatTimezoneOption(timezone)}</span>
-                ) : (
-                  <TimezoneSelect value={timezone} onChange={changeTimezone} />
-                )}
-              </li>
-            </ul>
-
-            {description ? (
-              <p className="text-sm leading-body text-neutral-600">{description}</p>
-            ) : null}
-          </div>
-
-          {!confirmed && !needsTeamPicker ? (
-            <div className="sm:max-w-xs lg:mt-auto lg:max-w-none">
-              <MiniMonth
-                month={miniMonth}
-                onMonthChange={setMiniMonth}
-                todayKey={todayKey}
-                windowStartKey={windowStartKey}
-                windowEndKey={windowEndKey}
-                slotCounts={miniCounts}
-                visibleDays={visibleDays}
-                onSelectDate={selectDate}
-              />
-            </div>
-          ) : null}
-        </aside>
+      <div data-testid="week-booking" className={WEEK_BOOKING_CARD_CLASS[variant]}>
+        {isGuest ? (
+          <BookingSidebar
+            calendarName={calendarName}
+            description={description}
+            team={target.activeTeam}
+            onChangeTeam={
+              target.pickedTeamId && !confirmed
+                ? () => {
+                    target.pickTeam(null);
+                    setSelectedStartsAt(null);
+                  }
+                : undefined
+            }
+            meetingLength={meetingLength}
+            timezone={timezoneControl}
+            monthPicker={!confirmed && !target.needsTeamPicker ? miniMonthPicker : null}
+          />
+        ) : null}
 
         <section
           ref={mainRef}
@@ -688,10 +619,12 @@ export function PublicBookingView({
           sideOffset={10}
           collisionPadding={16}
           aria-labelledby={popoverTitleId}
-          className="w-[min(25rem,calc(100vw-2rem))] p-4 sm:p-6"
+          className="max-h-[var(--radix-popover-content-available-height)] w-[min(25rem,calc(100vw-2rem))] overflow-y-auto p-4 sm:p-6"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
-            document.getElementById(BOOKING_NAME_INPUT_ID)?.focus();
+            document
+              .getElementById(isGuest ? BOOKING_NAME_INPUT_ID : SCHEDULER_INVITEES_INPUT_ID)
+              ?.focus();
           }}
           onCloseAutoFocus={(event) => {
             event.preventDefault();
@@ -716,21 +649,37 @@ export function PublicBookingView({
             }
           }}
         >
-          <ConfirmDetailsForm
-            slot={selectedSlot}
-            timezone={timezone}
-            titleId={popoverTitleId}
-            values={details}
-            onChange={(patch) => setDetails((prev) => ({ ...prev, ...patch }))}
-            showGuests={showGuests}
-            onShowGuests={() => setShowGuests(true)}
-            showNote={showNote}
-            onShowNote={() => setShowNote(true)}
-            errors={detailsErrors}
-            submitting={submitting}
-            onSubmit={() => void schedule()}
-            onClose={closeDetails}
-          />
+          {isGuest ? (
+            <ConfirmDetailsForm
+              slot={selectedSlot}
+              timezone={timezone}
+              titleId={popoverTitleId}
+              values={guestDetails}
+              onChange={(patch) => setGuestDetails((prev) => ({ ...prev, ...patch }))}
+              showGuests={showGuests}
+              onShowGuests={() => setShowGuests(true)}
+              showNote={showNote}
+              onShowNote={() => setShowNote(true)}
+              errors={detailsErrors}
+              submitting={submitting}
+              onSubmit={() => void schedule()}
+              onClose={closeDetails}
+            />
+          ) : (
+            <SchedulerDetailsForm
+              slot={selectedSlot}
+              timezone={timezone}
+              titleId={popoverTitleId}
+              values={schedulerDetails}
+              onChange={(patch) =>
+                setSchedulerDetails((prev) => ({ ...prev, ...patch }))
+              }
+              errors={detailsErrors}
+              submitting={submitting}
+              onSubmit={() => void schedule()}
+              onClose={closeDetails}
+            />
+          )}
         </PopoverContent>
       ) : null}
     </Popover>

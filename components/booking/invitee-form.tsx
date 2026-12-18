@@ -18,6 +18,8 @@ type InviteeFormProps = {
   onBodyChange: (value: string) => void;
   onGuestEmailChange?: (value: string) => void;
   disabled?: boolean;
+  inviteesError?: string;
+  subjectError?: string;
 };
 
 function isValidEmail(value: string): boolean {
@@ -37,6 +39,8 @@ export function InviteeForm({
   onBodyChange,
   onGuestEmailChange,
   disabled = false,
+  inviteesError,
+  subjectError,
 }: InviteeFormProps) {
   const inviteeCount = useMemo(
     () => parseInviteeLines(invitees).length,
@@ -77,6 +81,7 @@ export function InviteeForm({
               ? "One email per line for anyone else joining."
               : "One email per line."
           }
+          error={inviteesError}
         >
           <Textarea
             value={invitees}
@@ -95,7 +100,7 @@ export function InviteeForm({
         ) : null}
       </div>
 
-      <FormField id="subject" label="Subject" required>
+      <FormField id="subject" label="Subject" required error={subjectError}>
         <Input
           type="text"
           value={subject}

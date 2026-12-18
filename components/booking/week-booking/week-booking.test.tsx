@@ -8,6 +8,7 @@ vi.mock("next/navigation", () => ({
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
+import { BookingSuccessPanel } from "@/components/booking/booking-success";
 import { groupSlotsByDate } from "@/components/booking/group-slots-by-date";
 import type { Slot } from "@/lib/types";
 import {
@@ -17,7 +18,12 @@ import {
   validateBookingDetails,
 } from "./confirm-details-form";
 import { MiniMonth } from "./mini-month";
-import { PublicBookingView } from "./public-booking-view";
+import {
+  SchedulerDetailsForm,
+  defaultSchedulerDetails,
+  validateSchedulerDetails,
+} from "./scheduler-details-form";
+import { WeekBookingView } from "./week-booking-view";
 import { DurationSwitcher } from "./sidebar-controls";
 import { WeekGrid } from "./week-grid";
 import { daysFrom } from "./week-math";
@@ -97,6 +103,26 @@ describe("WeekGrid", () => {
     expect(html.match(/tabindex="0"/g)).toHaveLength(2);
   });
 
+  it("adds the slot detail to labels when given", () => {
+    const html = renderToStaticMarkup(
+      <WeekGrid
+        days={days}
+        slotsByDate={groupSlotsByDate(weekSlots, "Asia/Kolkata")}
+        hourRange={{ startHour: 8, endHour: 18 }}
+        timezone="Asia/Kolkata"
+        todayKey="2026-12-28"
+        windowStartKey="2026-12-28"
+        windowEndKey="2027-01-10"
+        selectedStartsAt={null}
+        onSelectSlot={() => {}}
+        slotDetail={(slot) => `${slot.eligibleMemberCount} members free`}
+      />,
+    );
+    expect(html).toContain(
+      'aria-label="Monday, December 28, 4:45 pm – 5:15 pm, 2 members free"',
+    );
+  });
+
   it("wraps the selected time so the popover can anchor to it", () => {
     const html = render("2026-12-28T11:30:00Z");
     expect(html).toContain("data-anchor");
@@ -170,10 +196,11 @@ describe("ConfirmDetailsForm", () => {
   });
 });
 
-describe("PublicBookingView", () => {
+describe("WeekBookingView (guest)", () => {
   it("renders the sidebar, meeting length options and a loading week grid", () => {
     const html = renderToStaticMarkup(
-      <PublicBookingView
+      <WeekBookingView
+        variant="guest"
         calendarName="Sales Team"
         description="Pick a time in the next 14 days."
         durations={[30, 60]}
@@ -196,7 +223,8 @@ describe("PublicBookingView", () => {
 
   it("shows a fixed length as text when the Calendar has one duration", () => {
     const html = renderToStaticMarkup(
-      <PublicBookingView
+      <WeekBookingView
+        variant="guest"
         calendarName="Sales Team"
         description=""
         durations={[30]}
@@ -213,7 +241,8 @@ describe("PublicBookingView", () => {
 
   it("asks for a team first when the Calendar requires one", () => {
     const html = renderToStaticMarkup(
-      <PublicBookingView
+      <WeekBookingView
+        variant="guest"
         calendarName="Sales Team"
         description=""
         durations={[30]}
@@ -235,15 +264,98 @@ describe("PublicBookingView", () => {
   });
 });
 
+describe("WeekBookingView (scheduler)", () => {
+  const render = (durations: number[]) =>
+    renderToStaticMarkup(
+      <WeekBookingView
+        variant="scheduler"
+        calendarName="Sales Team"
+        durations={durations}
+        bookingWindowDays={14}
+        slotsApiPath="/api/calendars/c1/slots"
+        confirmApiPath="/api/calendars/c1/book"
+        meetingsHref="/calendars/c1/meetings"
+      />,
+    );
+
+  it("puts length and timezone in the toolbar and the month behind the date label", () => {
+    const html = render([30, 60]);
+    expect(html).not.toContain("<h1");
+    expect(html).not.toContain('data-testid="mini-month"');
+    expect(html).toContain('aria-label="Meeting length"');
+    expect(html).toContain("Time zone");
+    expect(html).toMatch(/aria-label="[^"]+\. Choose a date"/);
+    expect(html).toContain('data-testid="week-grid"');
+  });
+
+  it("shows a fixed length as text", () => {
+    expect(render([45])).toContain("45 minutes");
+  });
+});
+
+describe("Scheduler details", () => {
+  it("defaults the subject and validates invitees and subject", () => {
+    const defaults = defaultSchedulerDetails("Sales Team");
+    expect(defaults.subject).toBe("Meeting with Sales Team");
+    expect(validateSchedulerDetails(defaults)).toEqual({});
+    expect(
+      validateSchedulerDetails({ invitees: "ok@x.com\nnope", subject: " ", body: "" }),
+    ).toEqual({
+      invitees: '"nope" is not a valid email address.',
+      subject: "Enter a subject.",
+    });
+  });
+
+  it("renders the time, free members and the invitee fields", () => {
+    const html = renderToStaticMarkup(
+      <SchedulerDetailsForm
+        slot={weekSlots[0]}
+        timezone="Asia/Kolkata"
+        titleId="title"
+        values={defaultSchedulerDetails("Sales Team")}
+        onChange={() => {}}
+        errors={{ invitees: '"nope" is not a valid email address.' }}
+        submitting={false}
+        onSubmit={() => {}}
+        onClose={() => {}}
+      />,
+    );
+    expect(html).toContain("Book this time");
+    expect(html).toContain("4:45 pm – 5:15 pm (GMT+5:30)");
+    expect(html).toContain("2 members free");
+    expect(html).toContain("Invitees");
+    expect(html).toContain('value="Meeting with Sales Team"');
+    expect(html).toContain("is not a valid email address.");
+    expect(html).toContain("Book meeting");
+  });
+
+  it("offers Book another and View meetings after booking", () => {
+    const html = renderToStaticMarkup(
+      <BookingSuccessPanel
+        meeting={{
+          startsAt: weekSlots[0].startsAt,
+          durationMinutes: 30,
+          subject: "Meeting with Sales Team",
+          meetLink: null,
+        }}
+        viewerTimezone="UTC"
+        meetingsHref="/calendars/c1/meetings"
+        onBookAnother={() => {}}
+      />,
+    );
+    expect(html).toMatch(/<button[^>]*>Book another meeting<\/button>/);
+    expect(html).toContain('href="/calendars/c1/meetings"');
+  });
+});
+
 describe("public book page", () => {
   it("renders the week view with a matching server skeleton", () => {
     const source = readFileSync(
       join(process.cwd(), "app/book/[slug]/page.tsx"),
       "utf8",
     );
-    expect(source).toContain("<PublicBookingView");
-    expect(source).toContain("PublicBookingSkeleton");
+    expect(source).toContain("<WeekBookingView");
+    expect(source).toContain("WeekBookingSkeleton");
     expect(source).toContain("<ClientOnly");
-    expect(source).not.toContain("<BookingFlow");
   });
 });

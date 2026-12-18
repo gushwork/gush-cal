@@ -257,7 +257,7 @@ test.describe("scheduler book API (authed)", () => {
   });
 });
 
-// ---- AUTHED: scheduler book page (admin wizard variant) ----
+// ---- AUTHED: scheduler book page (week view, scheduler variant) ----
 
 test.describe("scheduler book page (authed)", () => {
   test.use({ storageState: authStatePath! });
@@ -269,7 +269,9 @@ test.describe("scheduler book page (authed)", () => {
     annotateServer(testInfo);
   });
 
-  test("renders the admin booking wizard for a scheduler", async ({ page }) => {
+  test("renders the week view and opens the booking card on an open time", async ({
+    page,
+  }) => {
     await page.goto(`/calendars/${calendarId}/book`);
 
     await expect(
@@ -277,8 +279,15 @@ test.describe("scheduler book page (authed)", () => {
     ).toBeVisible();
     // Admin-only subtitle — public /book page has no "on behalf of" copy.
     await expect(page.getByText(/on behalf of/i)).toBeVisible();
-    await expect(
-      page.getByRole("button", { name: /continue/i }),
-    ).toBeVisible();
+    await expect(page.getByTestId("week-grid")).toBeVisible();
+    await expect(page.getByLabel("Time zone")).toBeVisible();
+
+    const firstTime = page.locator("[data-slot-start]").first();
+    await expect(firstTime).toBeAttached({ timeout: 15_000 });
+    await firstTime.click();
+
+    await expect(page.getByRole("heading", { name: /book this time/i })).toBeVisible();
+    await expect(page.getByLabel("Invitees")).toBeFocused();
+    await expect(page.getByRole("button", { name: /^book meeting$/i })).toBeVisible();
   });
 });

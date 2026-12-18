@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { PublicBookingView } from "@/components/booking/public-booking/public-booking-view";
-import { PublicBookingSkeleton } from "@/components/layout/route-skeletons";
+import { WeekBookingView } from "@/components/booking/week-booking/week-booking-view";
+import { WeekBookingSkeleton } from "@/components/layout/route-skeletons";
 import { PageContainer } from "@/components/layout/page-container";
 import { ClientOnly } from "@/components/ui";
 import { publicBookingUrl } from "@/components/calendar-admin/validation";
@@ -63,14 +63,15 @@ export default async function PublicBookPage({ params }: PageProps) {
   const metadata = await loadPublicBookingMetadata(bundle.id);
   const description = publicBookPageSubtitle(calendar);
   const skeleton = (
-    <PublicBookingSkeleton calendarName={calendar.name} description={description} />
+    <WeekBookingSkeleton calendarName={calendar.name} description={description} />
   );
 
   return (
     <PageContainer variant="booking">
       <Suspense fallback={skeleton}>
         <ClientOnly fallback={skeleton}>
-          <PublicBookingView
+          <WeekBookingView
+            variant="guest"
             calendarName={calendar.name}
             description={description}
             durations={calendar.durations}

@@ -1,4 +1,5 @@
-import { BookingIdentity } from "@/components/booking/public-booking/booking-identity";
+import { BookingIdentity } from "@/components/booking/week-booking/booking-identity";
+import { WEEK_BOOKING_CARD_CLASS } from "@/components/booking/week-booking/layout";
 import { AdminPanelSkeleton } from "@/components/calendar-admin/admin-panel-skeleton";
 import { PageContainer } from "@/components/layout/page-container";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -102,19 +103,47 @@ export function BookingFlowSkeleton({ className }: { className?: string }) {
   );
 }
 
+function WeekGridSkeleton() {
+  return (
+    <LoadingRegion
+      label="Loading open times"
+      className="flex min-h-[28rem] min-w-0 flex-1 flex-col"
+    >
+      <div className="flex items-center gap-3 border-b border-neutral-100 px-6 py-3">
+        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-8 w-16" />
+        <Skeleton className="h-6 w-40" />
+      </div>
+      <div className="h-16 border-b border-neutral-100" />
+      <div className="bg-hatch flex-1" />
+    </LoadingRegion>
+  );
+}
+
 /**
- * Public booking week view: sidebar + week grid. With `calendarName` the real
- * heading renders on the server, so it is in place before the view hydrates.
+ * Week booking view. `guest` (public page) adds the sidebar; with
+ * `calendarName` its real heading renders on the server, before the view
+ * hydrates. `scheduler` is the toolbar + grid card on the admin page.
  */
-export function PublicBookingSkeleton({
+export function WeekBookingSkeleton({
+  variant = "guest",
   calendarName,
   description,
 }: {
+  variant?: "guest" | "scheduler";
   calendarName?: string;
   description?: string;
 }) {
+  if (variant === "scheduler") {
+    return (
+      <div className={WEEK_BOOKING_CARD_CLASS.scheduler}>
+        <WeekGridSkeleton />
+      </div>
+    );
+  }
+
   return (
-    <div className="flex flex-col overflow-hidden rounded-xl border border-neutral-100 bg-white shadow-s3 lg:h-[calc(100dvh-7.5rem)] lg:min-h-[38rem] lg:flex-row">
+    <div className={WEEK_BOOKING_CARD_CLASS.guest}>
       <div className="flex shrink-0 flex-col gap-6 border-b border-neutral-100 p-4 sm:p-6 lg:w-80 lg:border-r lg:border-b-0">
         {calendarName ? (
           <BookingIdentity calendarName={calendarName} />
@@ -138,18 +167,7 @@ export function PublicBookingSkeleton({
           <Skeleton className="h-52 w-full" />
         </div>
       </div>
-      <LoadingRegion
-        label="Loading open times"
-        className="flex min-h-[28rem] min-w-0 flex-1 flex-col"
-      >
-        <div className="flex items-center gap-3 border-b border-neutral-100 px-6 py-3">
-          <Skeleton className="h-8 w-16" />
-          <Skeleton className="h-8 w-16" />
-          <Skeleton className="h-6 w-40" />
-        </div>
-        <div className="h-16 border-b border-neutral-100" />
-        <div className="bg-hatch flex-1" />
-      </LoadingRegion>
+      <WeekGridSkeleton />
     </div>
   );
 }

@@ -2,7 +2,6 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { renderToStaticMarkup } from "react-dom/server";
-import { BookingDurationPanel } from "./steps/booking-duration-panel";
 import { SlotPicker } from "./slot-picker";
 import type { Slot } from "@/lib/types";
 
@@ -18,22 +17,6 @@ const slots: Slot[] = [
     eligibleMemberCount: 1,
   },
 ];
-
-describe("SP-16 BookingDurationPanel", () => {
-  it("uses Chip with control shape", () => {
-    const html = renderToStaticMarkup(
-      <BookingDurationPanel
-        durations={[30, 60]}
-        selectedMinutes={30}
-        onSelectMinutes={() => {}}
-        onContinue={() => {}}
-      />,
-    );
-
-    expect(html).toContain("rounded-[var(--radius-control)]");
-    expect(html).toContain('aria-label="Duration"');
-  });
-});
 
 describe("SP-16 SlotPicker", () => {
   it("slot-picker source imports Chip", () => {

@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { Suspense } from "react";
-import { BookingFlow } from "@/components/booking/booking-flow";
-import { BookingFlowSkeleton } from "@/components/layout/route-skeletons";
+import { WeekBookingView } from "@/components/booking/week-booking/week-booking-view";
+import { WeekBookingSkeleton } from "@/components/layout/route-skeletons";
 import { loadCalendarBundle } from "@/components/calendar-admin/load-calendar-bundle";
 import { Button, ClientOnly, PageHeader } from "@/components/ui";
 import { getSchedulerId } from "@/lib/auth";
@@ -52,15 +52,16 @@ export default async function AdminBookPage({ params }: PageProps) {
         }
       />
 
-      <Suspense fallback={<BookingFlowSkeleton />}>
-        <ClientOnly fallback={<BookingFlowSkeleton />}>
-          <BookingFlow
+      <Suspense fallback={<WeekBookingSkeleton variant="scheduler" />}>
+        <ClientOnly fallback={<WeekBookingSkeleton variant="scheduler" />}>
+          <WeekBookingView
+            variant="scheduler"
             calendarName={bundle.name}
             durations={bundle.durations}
             bookingWindowDays={bundle.bookingWindowDays}
             slotsApiPath={`/api/calendars/${id}/slots`}
             confirmApiPath={`/api/calendars/${id}/book`}
-            showPanelistCount
+            meetingsHref={`/calendars/${id}/meetings`}
           />
         </ClientOnly>
       </Suspense>
